@@ -826,6 +826,8 @@ function pedirRecibo(u, m, concepto) {
     ...pagados.map((k) => [k, `Solo ${NOMBRE_CORTO[k].toLowerCase()} (${fmt(suma(k))})`]),
   ];
   const elegido = def.length === 2 ? 'juntos' : def[0];
+  // Unidad con IVA cuyo pago se capturó por la cuota sin IVA (p. ej. $2,000 en vez de $2,320)
+  const sinIva = u.con_iva ? pagados.filter((k) => { const c = Number(cuotaDe(u.id, k)?.monto || 0); return c > 0 && Math.abs(suma(k) - c / (1 + IVA)) < 1; }) : [];
   const modal = abrirModal({
     titulo: `Recibo · ${etiquetaUnidad(u)} · ${MESES[m]} ${st.anio}`,
     cuerpo: `<form class="form" id="rf" novalidate>
@@ -837,6 +839,7 @@ function pedirRecibo(u, m, concepto) {
           `<option value="${k}" ${u.tipo === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
         <label>Fecha del recibo<input type="date" name="fecha" required></label>
       </div>
+      ${sinIva.length ? `<p class="nota"><strong>Ojo:</strong> ${sinIva.map((k) => `${NOMBRE_CORTO[k].toLowerCase()} se capturó en ${fmt(suma(k))} (sin IVA); con IVA son ${fmt(Number(cuotaDe(u.id, k).monto))}`).join('; ')}. Corrige el pago en "Ver" antes de sacar el recibo.</p>` : ''}
       <label class="opcion opcion-linea"><input type="checkbox" name="iva" ${u.con_iva ? 'checked' : ''}> Desglosar IVA (16 %) — el monto cobrado ya lo incluye</label>
       <label>Nota <small>(opcional, sale en el recibo)</small><input name="nota" maxlength="200"></label>
       ${puede ? '<p class="nota">Quién paga cada concepto y el tipo de unidad se guardan para la próxima vez.</p>' : ''}
