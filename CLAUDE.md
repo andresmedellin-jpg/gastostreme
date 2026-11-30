@@ -166,6 +166,9 @@ que hagas todo tú (GitHub, Supabase) y le digas el resultado. Lee también `REA
   concepto (mantenimiento/luz) y, si se marca, el IVA desglosado (Importe | IVA 16 % | Subtotal; los montos capturados ya incluyen IVA).
   El folio se guarda en todos los pagos incluidos. Caso de origen: Fausto Muñoz, ahora a nombre de "Interamericana de Negocios" (904, 905, 1407; cambio pedido por él el 26/11) paga $28,391 al mes con IVA;
   sus cuotas y pagos ene–oct 2026 se corrigieron a montos con IVA y la luz se repartió 4,640 / 4,640 entre 904 y 905.
+- **Unidades con IVA (30/11/2026, 0044):** `unidades.con_iva` (casilla "Paga con IVA" en ✎ de la unidad y en el recibo). Si está marcada,
+  la cuota ya incluye el 16 % y el recibo por unidad (y el de propietario) desglosa Importe | IVA 16 % | Subtotal solo. Marcadas: Local 17 (DHL,
+  mantenimiento y luz $2,320) y 904/905 (Interamericana de Negocios). Pocos pagan con IVA.
 - **Limpieza 26/11/2026 (petición de Andrés: "quiero ver realmente lo que entra"):** nombres de ocupantes en MAYÚSCULAS pasados a
   nombre normal con acentos (José, Héctor, Chávez…; DHL se queda). Unidades de Treme en Elysium (según Patrimonio: 604, 605, 606, 704, 1401, 1201, 1202, 705 A, 801, 806, 901 y locales 19, 20, 21) exentas:
   `unidades.exento = true` y su cuota de mantenimiento `activo = false`, para que no cuenten como por cobrar.

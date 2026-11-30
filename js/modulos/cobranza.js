@@ -121,7 +121,7 @@ export async function render(view, mod) {
 async function cargar() {
   const desde = `${st.anio}-01-01`, hasta = `${st.anio + 1}-01-01`;
   const [u, c, p] = await Promise.all([
-    db().from('unidades').select('id, identificador, tipo, ocupante, notas, activo, telefono').eq('centro_id', centro.id).eq('activo', true),
+    db().from('unidades').select('id, identificador, tipo, ocupante, notas, activo, telefono, con_iva').eq('centro_id', centro.id).eq('activo', true),
     db().from('cuotas').select('id, unidad_id, concepto, monto, activo, en_padron, pagador').in('concepto', ['mantenimiento', 'luz']),
     todo(() => db().from('pagos').select('id, unidad_id, concepto, periodo, monto, forma_pago, fecha, notas, folio, capturado_por')
       .eq('centro_id', centro.id).in('concepto', ['mantenimiento', 'luz'])
@@ -499,7 +499,7 @@ function filaConcepto(r, m, puedeCapturar) {
   return `<tr class="${r.exento ? 'inactivo' : ''}">
     <td data-l="Unidad"><strong>${esc(etiquetaUnidad(r.u))}</strong></td>
     <td class="mut corto" data-l="Ocupante" title="${esc(r.u.ocupante || '')}">${esc(r.u.ocupante || '—')}</td>
-    <td class="num mut" data-l="Cuota">${r.exento ? '—' : fmt(cuota)}</td>
+    <td class="num mut" data-l="Cuota">${r.exento ? '—' : fmt(cuota)}${!r.exento && r.u.con_iva ? '<small class="sub">con IVA</small>' : ''}</td>
     <td class="num fuerte" data-l="Pagado">${pagado ? fmt(pagado) : '<span class="mut">—</span>'}</td>
     <td class="mut" data-l="Forma">${esc(formas || '—')}</td>
     <td class="mut nowrap" data-l="Fecha">${ultimo ? fmtFecha(ultimo.fecha) : '—'}</td>
@@ -702,6 +702,7 @@ function editarUnidad(r, concepto) {
         <label>Cuota de ${CONCEPTOS[concepto].titulo.toLowerCase()}<input type="number" name="monto" min="0" step="0.01" value="${r ? Number(r.cuota.monto) : ''}" required></label>
         <label>Estado<select name="cobra"><option value="1">Cobra normal</option><option value="0" ${r?.exento ? 'selected' : ''}>Sin cobro (exento)</option></select></label>
       </div>
+      <label class="opcion opcion-linea"><input type="checkbox" name="con_iva" ${r?.u.con_iva ? 'checked' : ''}> Paga con IVA (la cuota ya incluye el 16 %; el recibo lo desglosa solo)</label>
       ${nueva ? '' : '<p class="nota">Cambiar el nombre de la unidad no afecta sus pagos: el historial se queda con ella.</p>'}
     </form>`,
     pie: `<button class="btn btn-ghost" id="uf-no">Cancelar</button><button class="btn btn-primary" id="uf-si">Guardar</button>`,
@@ -717,7 +718,7 @@ function editarUnidad(r, concepto) {
     btn.disabled = true;
     try {
       let unidadId = r?.u.id;
-      const datos = { identificador, tipo: f.tipo.value, ocupante: f.ocupante.value.trim() || null, telefono: f.telefono.value.trim() || null };
+      const datos = { identificador, tipo: f.tipo.value, ocupante: f.ocupante.value.trim() || null, telefono: f.telefono.value.trim() || null, con_iva: f.con_iva.checked };
       if (nueva) {
         const existente = unidades.find((u) => u.identificador.toLowerCase() === identificador.toLowerCase());
         if (existente) unidadId = existente.id;
@@ -836,6 +837,7 @@ function pedirRecibo(u, m, concepto) {
           `<option value="${k}" ${u.tipo === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
         <label>Fecha del recibo<input type="date" name="fecha" required></label>
       </div>
+      <label class="opcion opcion-linea"><input type="checkbox" name="iva" ${u.con_iva ? 'checked' : ''}> Desglosar IVA (16 %) — el monto cobrado ya lo incluye</label>
       <label>Nota <small>(opcional, sale en el recibo)</small><input name="nota" maxlength="200"></label>
       ${puede ? '<p class="nota">Quién paga cada concepto y el tipo de unidad se guardan para la próxima vez.</p>' : ''}
     </form>`,
@@ -854,12 +856,12 @@ function pedirRecibo(u, m, concepto) {
     if (!nombre) return toast('Escribe a nombre de quién va el recibo', true);
     const w = abrirVentana();
     if (!w) return;
-    const conceptos = ks(), tipo = f.tipo.value, fecha = f.fecha.value, nota = f.nota.value.trim();
+    const conceptos = ks(), tipo = f.tipo.value, fecha = f.fecha.value, nota = f.nota.value.trim(), iva = f.iva.checked;
     cerrarModal();
     if (puede) {
-      if (tipo !== u.tipo) {
-        const { error } = await db().from('unidades').update({ tipo }).eq('id', u.id);
-        if (!error) u.tipo = tipo;
+      if (tipo !== u.tipo || iva !== !!u.con_iva) {         // se recuerda para la próxima vez
+        const { error } = await db().from('unidades').update({ tipo, con_iva: iva }).eq('id', u.id);
+        if (!error) { u.tipo = tipo; u.con_iva = iva; }
       }
       for (const k of conceptos) {
         const c = cuotaDe(u.id, k);
@@ -869,7 +871,7 @@ function pedirRecibo(u, m, concepto) {
         }
       }
     }
-    generarRecibo(w, u, m, { conceptos, nombre, tipo, fecha, nota });
+    generarRecibo(w, u, m, { conceptos, nombre, tipo, fecha, nota, iva });
   });
 }
 
@@ -893,11 +895,15 @@ async function generarRecibo(w, u, m, op) {
   const nombre = op.nombre || pagadorDe(u, conceptos[0]) || '—';
   const tipo = TIPO_RECIBO[op.tipo || u.tipo] || 'Unidad';
   const per = ms.length === 1 ? `${MESES[m]} ${st.anio}` : `${MESES[ms[0]]} a ${MESES[ms.at(-1)]} ${st.anio}`;
+  const iva = op.iva ?? !!u.con_iva;                       // por omisión, como esté marcada la unidad
   const lineas = ms.flatMap((i) => conceptos.map((k) => {
     const monto = pagosDelMes(u.id, i, k).reduce((s, p) => s + Number(p.monto), 0);
     const cuota = Number(cuotaDe(u.id, k)?.monto || 0);
-    return { k, concepto: NOMBRE_LINEA[k], detalle: `${MESES[i]} ${st.anio}`, cantidad: 1, precio: monto, subtotal: monto, completo: !(cuota > 0) || monto >= cuota };
+    const base = r2(monto / (1 + IVA));
+    return { k, concepto: NOMBRE_LINEA[k], detalle: `${MESES[i]} ${st.anio}`, cantidad: iva ? fmt(base) : 1, precioTexto: iva ? fmt(r2(monto - base)) : null,
+      precio: monto, subtotal: monto, base, completo: !(cuota > 0) || monto >= cuota };
   })).filter((l) => l.subtotal > 0);
+  const total = r2(lineas.reduce((s, l) => s + l.subtotal, 0)), subtotal = r2(lineas.reduce((s, l) => s + l.base, 0));
   const textoConcepto = conceptos.map((k) => NOMBRE_CORTO[k]).join(' + ');
   const formas = [...new Set(ps.map((p) => formaLegible(p.forma_pago)).filter(Boolean))].join(' / ') || '—';
   const notas = [op.nota, ...new Set(ps.map((p) => p.notas).filter(Boolean))].filter(Boolean).join(' · ');
@@ -907,7 +913,8 @@ async function generarRecibo(w, u, m, op) {
     folio, fecha: op.fecha || ps.map((p) => p.fecha).sort().pop(),
     info: [['Recibí de', nombre], [tipo, `${u.identificador} · ${centro.nombre}`], ['Concepto', textoConcepto], ['Periodo', per],
       ['Recibido por', 'Administración — ' + EMISOR], ['Método de pago', formas]],
-    lineas, total: lineas.reduce((s, l) => s + l.subtotal, 0), moneda: 'MXN',
+    lineas, total, moneda: 'MXN',
+    ...(iva ? { colCantidad: 'Importe', colPrecio: 'IVA 16 %', subtotal, ivaTexto: fmt(r2(total - subtotal)) } : {}),
     liquidado: lineas.every((l) => l.completo), notas,
     aviso: `Este recibo ampara el pago de ${textoConcepto} correspondiente al periodo indicado, para ${art} ${tipo} ${u.identificador} de ${centro.nombre}, recibido a nombre de ${nombre}.`,
   });
@@ -976,7 +983,7 @@ function reciboPropietario(clave, mesPedido) {
       </div>
       <label>Recibí de<input name="nombre" maxlength="120" required value="${esc(d.nombre)}"></label>
       <label id="rp-fecha-l">Fecha<input type="date" name="fecha" required></label>
-      <label class="opcion opcion-linea"><input type="checkbox" name="iva" checked> Desglosar IVA (16 %) — los montos ya lo incluyen</label>
+      <label class="opcion opcion-linea"><input type="checkbox" name="iva" ${d.unidades.some((u) => u.con_iva) ? 'checked' : ''}> Desglosar IVA (16 %) — los montos ya lo incluyen</label>
       <label>Nota <small>(opcional, sale en el recibo)</small><input name="nota" maxlength="200"></label>
     </form>`,
     pie: `<button class="btn btn-ghost" id="rp-no">Cancelar</button><button class="btn btn-primary" id="rp-si">Ver recibo / PDF</button>`,
