@@ -340,3 +340,17 @@ que hagas todo tú (GitHub, Supabase) y le digas el resultado. Lee también `REA
 - En unas semanas: Andrés borra los repositorios viejos (gastos, cobranzaelysium, centrodeoperaciones,
   reportemensual, victorolazaran, rentastreme, elysiumacceso); hoy muestran un aviso que manda a app.medco.mx.
   No tocar el repositorio `boda`.
+
+## Aportación extraordinaria CFE de Torre Elysium (11/12/2026, 0045, módulo `cfe.js`)
+- CFE autorizó los medidores individuales (oficio OPS-045/2026, expediente ESP-055/2026, factibilidad 00003545/2026; 109 unidades
+  de 10 kW). Para cerrar el convenio se juntan **$500,000.00 = $4,587.16 por unidad** (`CFE` en `js/recibo-cfe.js`).
+- Torre Elysium → pestaña **"Aportación CFE"** (entre Cobranza y Equipo; solo dueño, socio y administración): avance hacia $500,000,
+  unidades pagadas, por cobrar a propietarios, unidades de Treme; lista Pendientes · Pagadas · Treme · Todas con Registrar pago,
+  Recibo y Editar (propietario, aportación, Treme, quitar de la lista) y "Agregar unidad".
+- Tabla `cfe_unidades` = lista propia (no la de cobranza, que junta "26 y 27"): sembrada con las unidades activas de Elysium sin
+  renglones combinados + 701–703 (MEDCO). Quedó en 113; Andrés debe cuadrarla contra el oficio (109). `treme = true` = la cubre Treme.
+  Quitar = `activo false`; agregar una quitada la reactiva.
+- Cada pago = `ingresos` de Treme, centro Elysium, categoría **"Aportación CFE"**, concepto "Aportación extraordinaria CFE",
+  `cfe_unidad_id`, folio `siguiente_folio_empresa`, referencia del pago (clave de rastreo / movimiento) en `notas`.
+  Recibo `reciboCFE` (también desde el botón Recibo de Inicio). IVA "No aplica". Primeros: REC-202612-0043 (805, JURG Asesores),
+  0044 (Loft 1207) y 0045 (Loft 1208), Adriana Elizondo.

@@ -723,3 +723,14 @@ h4.grupo:first-of-type { margin-top: 4px; }
 /* Rentas > Adeudos: el selector "Agregar adeudo a…" no debe salirse en celular */
 #ad-nuevo { max-width: 100%; min-width: 0; }
 .panel-head .filtros-sm { min-width: 0; max-width: 100%; }
+
+/* Aportación CFE (Torre Elysium) */
+.cfe-aviso { margin-top: 10px; }
+@media (max-width: 760px) {
+  .cfe-tabla td[data-l="Unidad"] { grid-column: 1; grid-row: 1; }
+  .cfe-tabla td[data-l="Estado"] { grid-column: 2; grid-row: 1; text-align: right; }
+  .cfe-tabla td[data-l="Propietario"] { grid-column: 1; grid-row: 2; font-size: 12px; }
+  .cfe-tabla td[data-l="Pagado"] { grid-column: 2; grid-row: 2; }
+  .cfe-tabla td[data-l="Fecha"], .cfe-tabla td[data-l="Folio"] { font-size: 12px; color: var(--text-3); }
+  .cfe-tabla .acciones .btn { margin-top: 4px; }
+}

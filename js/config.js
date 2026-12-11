@@ -81,6 +81,8 @@ export const MODULOS = [
   { id: 'gastos',     grupo: 'Finanzas',  titulo: 'Gastos',           icono: ICONOS.gastos,     roles: ['dueno','administracion','operacion'], listo: true },
   // Cobranza de mantenimiento y luz: Torre Elysium (cobranza) y las plazas comerciales (plazas) usan el mismo módulo; centros dice cuáles ve cada uno
   { id: 'cobranza',   grupo: 'Finanzas',  titulo: 'Cobranza Elysium', icono: ICONOS.cobranza,   roles: ['dueno','administracion','cobranza'], listo: true, centros: 'condominio' },
+  // Aportación extraordinaria CFE de Torre Elysium (medidores individuales): quién ya pagó, recibos y avance hacia $500,000
+  { id: 'cfe',        grupo: 'Finanzas',  titulo: 'Aportación CFE',   icono: ICONOS.medidor,    roles: ['dueno','administracion'], listo: true },
   { id: 'plazas',     grupo: 'Finanzas',  titulo: 'Mantenimiento de plazas', icono: ICONOS.plaza, roles: ['dueno','administracion','cobranza'], listo: true, vista: 'cobranza', centros: 'plazas' },
   { id: 'rentas',     grupo: 'Finanzas',  titulo: 'Rentas',           icono: ICONOS.rentas,     roles: ['dueno','administracion','cobranza'], listo: true },
   { id: 'obras',      grupo: 'Finanzas',  titulo: 'Obras',            icono: ICONOS.obras,      roles: ['dueno','administracion'], listo: true },
@@ -193,7 +195,7 @@ export const MUNDOS = [
     modulos: ['inicio', 'patrimonio', 'gastos', 'rayas', 'banco', 'importar', 'usuarios'], titulos: { inicio: 'Resumen del grupo', gastos: 'Gastos consolidados', patrimonio: 'Patrimonio' } },
   { id: 'treme', nombre: 'Treme', sub: 'Grupo Inmobiliario', empresa: /treme/i, color: '#8B1A1A', logo: 'logo-treme',
     // Orden del menú (25/11/2026, petición de Andrés): Resumen · Torre Elysium · Plazas y rentas · Gastos · Patrimonio
-    modulos: ['inicio', 'cobranza', 'personal', 'bodegas', 'plazas', 'rentas', 'prospectos', 'pedidos', 'servicios', 'lecturas', 'gastos', 'patrimonio'],
+    modulos: ['inicio', 'cobranza', 'cfe', 'personal', 'bodegas', 'plazas', 'rentas', 'prospectos', 'pedidos', 'servicios', 'lecturas', 'gastos', 'patrimonio'],
     titulos: { inicio: 'Resumen', cobranza: 'Cobranza Elysium', plazas: 'Plazas', pedidos: 'Limpieza', servicios: 'Luz, gas y agua', lecturas: 'Lecturas' } },
   { id: 'medco', nombre: 'MEDCO', sub: 'Desarrollos y Proyectos', empresa: /medco/i, color: '#23408E', logo: 'logo-medco',
     modulos: ['inicio', 'obras', 'prospectos', 'cotizaciones', 'inventario', 'gastos', 'personal', 'bodegas', 'patrimonio'], titulos: { inicio: 'Resumen', bodegas: 'Material de obra' } },
@@ -202,7 +204,7 @@ export const MUNDOS = [
 export const GRUPOS = MARCA.grupos || {
   // Treme: un solo edificio (Torre Elysium) con todo lo suyo; las plazas comerciales junto a las rentas
   // Plazas (mantenimiento de GM 202 y Hudson) y Rentas van cada una por su lado: Rentas también tiene cosas de Elysium
-  treme: [{ id: 'elysium', titulo: 'Torre Elysium', icono: 'cobranza', subs: ['cobranza', 'personal', 'bodegas'], etiquetas: { cobranza: 'Cobranza', personal: 'Equipo', bodegas: 'Bodega' } }],
+  treme: [{ id: 'elysium', titulo: 'Torre Elysium', icono: 'cobranza', subs: ['cobranza', 'cfe', 'personal', 'bodegas'], etiquetas: { cobranza: 'Cobranza', cfe: 'Aportación CFE', personal: 'Equipo', bodegas: 'Bodega' } }],
   medco: [{ id: 'obra', titulo: 'Obra', icono: 'personal', subs: ['personal', 'bodegas'], etiquetas: { personal: 'Equipo' } }],
 };
 export const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
