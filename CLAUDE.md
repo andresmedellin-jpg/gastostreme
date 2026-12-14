@@ -174,7 +174,7 @@ que hagas todo tú (GitHub, Supabase) y le digas el resultado. Lee también `REA
   la cuota ya incluye el 16 % y el recibo por unidad (y el de propietario) desglosa Importe | IVA 16 % | Subtotal solo. Marcadas: Local 17 (DHL,
   mantenimiento y luz $2,320) y 904/905 (Interamericana de Negocios). Pocos pagan con IVA.
 - **Limpieza 26/11/2026 (petición de Andrés: "quiero ver realmente lo que entra"):** nombres de ocupantes en MAYÚSCULAS pasados a
-  nombre normal con acentos (José, Héctor, Chávez…; DHL se queda). Unidades de Treme en Elysium (según Patrimonio: 604, 605, 606, 704, 1401, 1201, 1202, 705 A, 801, 806, 901 y locales 19, 20, 21) exentas:
+  nombre normal con acentos (José, Héctor, Chávez…; DHL se queda). Unidades de Treme en Elysium (según Patrimonio: 602 y 603 — de Treme desde 14/12/2026, ya no son de Héctor Vivas Martínez, que conserva la 601 —, 604, 605, 606, 704, 1401, 1201, 1202, 705 A, 801, 806, 901 y locales 19, 20, 21) exentas:
   `unidades.exento = true` y su cuota de mantenimiento `activo = false`, para que no cuenten como por cobrar.
 - **Recibo de ingresos (09/11/2026):** "＋ Ingreso" de Inicio genera recibo PDF (casilla marcada por omisión) y los movimientos tienen
   botón "Recibo". MEDCO: "Desarrollos y Proyectos MEDCO", azul #1E4F9C, `img/logo-medco.png`, fila "Obra", IVA "No desglosado",
