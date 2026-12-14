@@ -88,7 +88,7 @@ async function cargar() {
   const [p, i, g, c, u, x] = await Promise.all([
     todo(() => db().from('pagos').select('id, empresa_id, centro_id, unidad_id, contrato_id, cxc_id, concepto, periodo, fecha, monto, forma_pago, notas, folio')
       .or(`periodo.gte.${desde},fecha.gte.${desde}`)),
-    todo(() => db().from('ingresos').select('id, empresa_id, centro_id, fecha, monto, concepto, cliente, categoria, forma_pago, notas, capturado_por, folio, cfe_unidad_id')
+    todo(() => db().from('ingresos').select('id, empresa_id, centro_id, fecha, monto, concepto, cliente, categoria, forma_pago, notas, capturado_por, folio, cfe_unidad_id, iva')
       .gte('fecha', desde).lt('fecha', fin)),
     // Gastos ya pagados: cuentan en el mes en que salió el dinero (fecha de pago, o la fecha si se pagó al momento).
     // Los pedidos por pagar se muestran aparte y no restan todavía.
@@ -131,7 +131,7 @@ async function cargar() {
       fuente: fuenteDeCategoria(r.categoria), monto: Number(r.monto), concepto: r.concepto + (r.cliente ? ' — ' + r.cliente : ''), forma: r.forma_pago,
       categoria: r.categoria, notas: r.notas, editable: true, corregir: { tabla: 'ingresos', raw: r, titulo: r.concepto },
       recibo: { tabla: 'ingresos', id: r.id, empresaId: r.empresa_id, centroId: r.centro_id, folio: r.folio, fecha: r.fecha, monto: Number(r.monto),
-        concepto: r.concepto, cliente: r.cliente || '', forma: r.forma_pago, notas: r.notas || '', categoria: r.categoria, cfeUnidad: r.cfe_unidad_id } })),
+        concepto: r.concepto, cliente: r.cliente || '', forma: r.forma_pago, notas: r.notas || '', categoria: r.categoria, cfeUnidad: r.cfe_unidad_id, iva: Number(r.iva || 0) } })),
   ].filter((r) => r.mes >= desde.slice(0, 7) && r.mes < fin.slice(0, 7));
 
   const base = g.data.filter((r) => !PRIVADOS.includes(centroDe(r.centro_id)?.tipo))
@@ -536,7 +536,7 @@ async function volverARecibo(id) {
   if (r.categoria === 'Aportación CFE' && r.folio) {
     const [{ reciboCFE }, { data: u }] = await Promise.all([import('../recibo-cfe.js'),
       r.cfeUnidad ? db().from('cfe_unidades').select('tipo, identificador').eq('id', r.cfeUnidad).maybeSingle() : Promise.resolve({ data: null })]);
-    return reciboCFE(w, { folio: r.folio, fecha: r.fecha, monto: r.monto, cliente: r.cliente, forma: r.forma, detallePago: r.notas, unidad: u });
+    return reciboCFE(w, { folio: r.folio, fecha: r.fecha, monto: r.monto, iva: r.iva, cliente: r.cliente, forma: r.forma, detallePago: r.notas, unidad: u });
   }
   if (!r.folio) {
     const { data } = await db().rpc('siguiente_folio_empresa', { p_empresa: r.empresaId, p_fecha: r.fecha });

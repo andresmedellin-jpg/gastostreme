@@ -3,7 +3,7 @@
 // Cada pago es un ingreso de Treme (categoría "Aportación CFE") ligado a su unidad, con folio y recibo.
 // Solo dueño, socio y administración (la base lo hace valer con RLS).
 import { db, estado, fmt, fmtFecha, hoyISO, esc, toast, abrirModal, cerrarModal, normalizar } from '../lib.js';
-import { CFE, reciboCFE, abrirVentanaRecibo, nombreUnidad } from '../recibo-cfe.js';
+import { CFE, reciboCFE, abrirVentanaRecibo, nombreUnidad, ivaDe, IVA_CFE } from '../recibo-cfe.js';
 
 const FORMAS = ['Transferencia', 'Depósito en ventanilla', 'Efectivo', 'Cheque', 'Otro'];
 const TIPOS = { local: 'Local', oficina: 'Oficina', depto: 'Departamento', loft: 'Loft' };
@@ -25,13 +25,14 @@ const num = (s) => { const m = String(s).match(/\d+/); return m ? +m[0] : 9999; 
 async function cargar() {
   const [u, p] = await Promise.all([
     db().from('cfe_unidades').select('*').eq('centro_id', centro.id).eq('activo', true),
-    db().from('ingresos').select('id, empresa_id, cfe_unidad_id, fecha, monto, cliente, forma_pago, notas, folio, creado_en').eq('categoria', CFE.categoria).eq('centro_id', centro.id),
+    db().from('ingresos').select('id, empresa_id, cfe_unidad_id, fecha, monto, cliente, forma_pago, notas, folio, iva, creado_en').eq('categoria', CFE.categoria).eq('centro_id', centro.id),
   ]);
   if (u.error || p.error) { raiz.innerHTML = `<div class="vacio">No se pudo cargar la aportación CFE.<br><small>${esc((u.error || p.error).message)}</small></div>`; return; }
-  pagos = (p.data || []).sort((a, b) => (b.fecha + b.creado_en).localeCompare(a.fecha + a.creado_en));
+  // La aportación de cada pago es sin IVA: el IVA no cuenta para los $500,000
+  pagos = (p.data || []).map((r) => ({ ...r, aporte: Number(r.monto) - Number(r.iva || 0) })).sort((a, b) => (b.fecha + b.creado_en).localeCompare(a.fecha + a.creado_en));
   unidades = (u.data || []).map((x) => {
     const suyos = pagos.filter((r) => r.cfe_unidad_id === x.id);
-    const pagado = suyos.reduce((s, r) => s + Number(r.monto), 0);
+    const pagado = suyos.reduce((s, r) => s + r.aporte, 0);
     const cuota = Number(x.cuota);
     const estadoU = pagado >= cuota - 0.5 ? 'pagada' : pagado > 0 ? 'parcial' : x.treme ? 'treme' : 'pendiente';
     return { ...x, cuota, pagos: suyos, pagado, falta: Math.max(0, cuota - pagado), estado: estadoU };
@@ -44,7 +45,7 @@ const ETIQUETA = { pagada: ['verde', 'Pagada'], parcial: ['ambar', 'Pago parcial
 const pct = (a, b) => (b ? Math.min(100, a / b * 100) : 0);
 
 function pintar() {
-  const recaudado = pagos.reduce((s, r) => s + Number(r.monto), 0);
+  const recaudado = pagos.reduce((s, r) => s + r.aporte, 0);
   const cuenta = (e) => unidades.filter((x) => x.estado === e).length;
   const pagadas = cuenta('pagada'), parciales = cuenta('parcial'), pendientes = cuenta('pendiente'), treme = cuenta('treme');
   const porCobrar = unidades.filter((x) => x.estado === 'pendiente' || x.estado === 'parcial').reduce((s, x) => s + x.falta, 0);
@@ -145,19 +146,31 @@ function registrarPago(unidadId) {
         <label>Forma de pago<select name="forma">${FORMAS.map((f) => `<option>${f}</option>`).join('')}</select></label>
         <label>Referencia del pago<input name="ref" maxlength="160" placeholder="Clave de rastreo o número de movimiento"></label>
       </div>
+      <label class="check-linea"><input type="checkbox" name="coniva"> El pago incluye IVA (16 %)</label>
+      <p class="nota" id="cfe-desglose" hidden></p>
       <label class="check-linea"><input type="checkbox" name="recibo" checked> Generar recibo en PDF al guardar</label>
     </form>`,
     pie: `<button class="btn btn-ghost" data-cerrar>Cancelar</button><button class="btn btn-primary" id="cfe-ok">Guardar pago</button>`,
   });
   modal.querySelector('[data-cerrar]').addEventListener('click', cerrarModal);
   const f = modal.querySelector('#f-cfe');
+  // Con IVA: el monto es lo que depositaron (aportación + 16 %); abajo se muestra el desglose que saldrá en el recibo
+  const desglose = modal.querySelector('#cfe-desglose');
+  const mostrar = () => {
+    const total = Number(f.monto.value) || 0, iva = f.coniva.checked ? ivaDe(total) : 0;
+    desglose.hidden = !f.coniva.checked || !total;
+    desglose.textContent = `Aportación ${fmt(total - iva)} + IVA 16 % ${fmt(iva)} = Total ${fmt(total)}`;
+  };
   const llenar = () => {
     const x = unidades.find((u) => u.id === f.unidad.value);
     if (!x) return;
     f.cliente.value = x.pagos[0]?.cliente || x.propietario || '';
-    f.monto.value = x.falta.toFixed(2);
+    f.monto.value = (f.coniva.checked ? Math.round(x.falta * (1 + IVA_CFE) * 100) / 100 : x.falta).toFixed(2);
+    mostrar();
   };
   f.unidad.addEventListener('change', llenar);
+  f.coniva.addEventListener('change', llenar);
+  f.monto.addEventListener('input', mostrar);
   llenar();
   modal.querySelector('#cfe-ok').addEventListener('click', async (ev) => {
     if (!f.reportValidity()) return;
@@ -168,7 +181,7 @@ function registrarPago(unidadId) {
     if (e1 || !folio) { btn.disabled = false; btn.textContent = 'Guardar pago'; ventana?.close(); return toast('No se pudo obtener el folio: ' + (e1?.message || 'sin permiso'), true); }
     const r = {
       org_id: estado.miembro.org_id, empresa_id: x.empresa_id, centro_id: x.centro_id, cfe_unidad_id: x.id,
-      fecha: f.fecha.value, monto: Number(f.monto.value), moneda: 'MXN',
+      fecha: f.fecha.value, monto: Number(f.monto.value), iva: f.coniva.checked ? ivaDe(Number(f.monto.value)) : 0, moneda: 'MXN',
       concepto: CFE.concepto, cliente: f.cliente.value.trim(), categoria: CFE.categoria, forma_pago: f.forma.value,
       notas: f.ref.value.trim() || null, creado_por: estado.user.id, capturado_por: estado.miembro.nombre, folio,
     };
@@ -176,7 +189,7 @@ function registrarPago(unidadId) {
     btn.disabled = false; btn.textContent = 'Guardar pago';
     if (error) { ventana?.close(); return toast('No se pudo guardar: ' + error.message, true); }
     if (f.recibo.checked) {
-      if (ventana) reciboCFE(ventana, { folio, fecha: r.fecha, monto: r.monto, cliente: r.cliente, forma: r.forma_pago, detallePago: r.notas, unidad: x });
+      if (ventana) reciboCFE(ventana, { folio, fecha: r.fecha, monto: r.monto, iva: r.iva, cliente: r.cliente, forma: r.forma_pago, detallePago: r.notas, unidad: x });
       else toast('El navegador bloqueó la ventana del recibo. Permite ventanas emergentes para app.medco.mx.', true);
     }
     cerrarModal(); toast(`Pago registrado · ${nombreUnidad(x)} · folio ${folio}`);
@@ -189,7 +202,7 @@ async function volverARecibo(id) {
   if (!p) return;
   const w = abrirVentanaRecibo();
   if (!w) return toast('El navegador bloqueó la ventana del recibo. Permite ventanas emergentes para app.medco.mx.', true);
-  reciboCFE(w, { folio: p.folio, fecha: p.fecha, monto: Number(p.monto), cliente: p.cliente, forma: p.forma_pago, detallePago: p.notas,
+  reciboCFE(w, { folio: p.folio, fecha: p.fecha, monto: Number(p.monto), iva: Number(p.iva || 0), cliente: p.cliente, forma: p.forma_pago, detallePago: p.notas,
     unidad: unidades.find((u) => u.id === p.cfe_unidad_id) });
 }
 

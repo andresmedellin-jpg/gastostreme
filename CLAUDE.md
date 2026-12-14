@@ -354,3 +354,6 @@ que hagas todo tú (GitHub, Supabase) y le digas el resultado. Lee también `REA
   `cfe_unidad_id`, folio `siguiente_folio_empresa`, referencia del pago (clave de rastreo / movimiento) en `notas`.
   Recibo `reciboCFE` (también desde el botón Recibo de Inicio). IVA "No aplica". Primeros: REC-202612-0043 (805, JURG Asesores),
   0044 (Loft 1207) y 0045 (Loft 1208), Adriana Elizondo.
+- **IVA en la aportación (14/12/2026, 0046):** casilla "El pago incluye IVA (16 %)" en Registrar pago. El ingreso se guarda por lo depositado
+  (con IVA) y `ingresos.iva` guarda la parte de IVA; el avance hacia $500,000 y lo pagado por unidad cuentan `monto − iva`. El recibo desglosa
+  Subtotal (aportación) | IVA | Total. Caso de origen: Buro Tec Inmobiliaria, Local 22, $5,321.11 = $4,587.16 + IVA.
