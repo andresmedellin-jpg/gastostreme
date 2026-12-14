@@ -38,19 +38,19 @@ const iniciales = (n) => (n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map
 // El encargado ve solo Hoy y Semana. Con la marca "personalEnMenu", cada vista es su propia opción del menú (mod.tab).
 // Seis pestañas: Hoy y Turnos (día a día, también para el encargado); Raya, Plantilla, Vacaciones y Préstamos (dueño y administración).
 // Turnos ya no es pestaña: se cambian desde Configurar → Turnos o desde el aviso de "Necesita tu atención".
-const PRINCIPALES = [['hoy', 'Hoy'], ['nomina', 'Raya semanal'], ['empleados', 'Plantilla'], ['vacaciones', 'Vacaciones'], ['prestamos', 'Préstamos']];
+const PRINCIPALES = [['hoy', 'Hoy'], ['nomina', 'Raya semanal'], ['empleados', 'Plantilla'], ['vacaciones', 'Vacaciones'], ['prestamos', 'Préstamos'], ['aguinaldos', 'Aguinaldos']];
 const PADRE = { asistencia: 'hoy', tareas: 'hoy', rondin: 'hoy', incidencias: 'hoy', rondines: 'hoy', reportes: 'hoy', paquetes: 'hoy', plantillas: 'hoy',
   turnos: 'hoy', semana: 'hoy', personas: 'empleados' };
 const TITULO = { semana: 'Turnos', personas: 'Plantilla', asistencia: 'Asistencia por día', tareas: 'Tareas por día', rondin: 'Supervisión', incidencias: 'Incidencias', rondines: 'Rondines',
   reportes: 'Reportes de residentes', paquetes: 'Paquetes', plantillas: 'Tareas de cada día', turnos: 'Turnos', nomina: 'Nómina',
-  empleados: 'Empleados', vacaciones: 'Vacaciones', prestamos: 'Préstamos' };
+  empleados: 'Empleados', vacaciones: 'Vacaciones', prestamos: 'Préstamos', aguinaldos: 'Aguinaldos' };
 let fijo = null;
 export async function render(view, mod) {
   raiz = view;
   fijo = mod?.tab || null;
   if (fijo) st.tab = fijo;
   // En Grupo, "Nómina" junta raya, vacaciones y préstamos de las dos empresas; en Treme y MEDCO queda lo de operación
-  const NOMINA = ['nomina', 'vacaciones', 'prestamos'];
+  const NOMINA = ['nomina', 'vacaciones', 'prestamos', 'aguinaldos'];
   grupoNomina = !!mod?.tabs;
   const tabs = grupoNomina ? PRINCIPALES.filter(([id]) => mod.tabs.includes(id))
     : admin() ? PRINCIPALES.filter(([id]) => !estado.mundo || !NOMINA.includes(id)) : PRINCIPALES.slice(0, 1);
@@ -130,7 +130,7 @@ async function pintar() {
       await m[st.tab](el, contexto());
       return;
     }
-    await ({ asistencia, tareas, rondin, incidencias, nomina, empleados, vacaciones, prestamos })[st.tab](el);
+    await ({ asistencia, tareas, rondin, incidencias, nomina, empleados, vacaciones, prestamos, aguinaldos })[st.tab](el);
   } catch (e) {
     console.error(e);
     el.innerHTML = `<div class="vacio">No se pudo cargar: ${esc(e.message)}</div>`;
@@ -1108,3 +1108,246 @@ async function prestamos(el) {
     });
   }));
 }
+
+// ================= AGUINALDOS (14/12/2026) =================
+// Un aguinaldo por persona y año (el monto lo decide la administración) con sus abonos. Cada abono crea su gasto de Nómina
+// en el centro del aguinaldo (rpc aguinaldo_abonar), salvo que se desmarque porque ya se capturó en Gastos.
+async function aguinaldos(el) {
+  const anio = st.agAnio ||= new Date().getFullYear();
+  const [emp, ag, abo] = await Promise.all([
+    db().from('empleados').select('id, nombre, puesto, centro_id, empresa_id, fecha_ingreso, salario_semanal, activo').order('nombre'),
+    db().from('aguinaldos').select('*').eq('anio', anio),
+    db().from('aguinaldo_abonos').select('*').order('fecha'),
+  ]);
+  if (emp.error || ag.error || abo.error) throw emp.error || ag.error || abo.error;
+  const persona = (id) => emp.data.find((e) => e.id === id) || {};
+  const abonosDe = (a) => abo.data.filter((x) => x.aguinaldo_id === a.id);
+  const abonado = (a) => abonosDe(a).reduce((s, x) => s + Number(x.monto), 0);
+  const falta = (a) => Math.max(0, Number(a.monto) - abonado(a));
+  const pagado = (a) => falta(a) <= 0.009 && Number(a.monto) > 0;
+  const centroDe = (a) => a.centro_id || persona(a.empleado_id).centro_id || '';
+  const empDeCentro = (c) => estado.centros.find((x) => x.id === c)?.empresa_id || '';
+  const nomEmp = (id) => estado.empresas.find((x) => x.id === id)?.nombre_corto || 'Sin empresa';
+  const empresasA = estado.empresas.filter((x) => ag.data.some((a) => empDeCentro(centroDe(a)) === x.id));
+  if (st.agEmp && !empresasA.some((x) => x.id === st.agEmp)) st.agEmp = null;
+  const deEmp = (a) => !st.agEmp || empDeCentro(centroDe(a)) === st.agEmp;
+  const centros = [...new Set(ag.data.filter(deEmp).map(centroDe))]
+    .sort((a, b) => nomEmp(empDeCentro(a)).localeCompare(nomEmp(empDeCentro(b)), 'es') || nombreCentro(a).localeCompare(nombreCentro(b), 'es'));
+  if (st.agCentro && !centros.includes(st.agCentro)) st.agCentro = null;
+  const visibles = () => ag.data.filter((a) => deEmp(a) && (!st.agCentro || centroDe(a) === st.agCentro));
+  const antig = (f) => {
+    if (!f) return '';
+    const m = Math.floor((new Date(hoyISO()) - new Date(f)) / (30.44 * 864e5));
+    return m >= 12 ? `${Math.floor(m / 12)} año${Math.floor(m / 12) === 1 ? '' : 's'}` : `${Math.max(m, 0)} mes${m === 1 ? '' : 'es'}`;
+  };
+  const sinAg = emp.data.filter((e) => e.activo && !ag.data.some((a) => a.empleado_id === e.id));
+
+  document.getElementById('page-actions').innerHTML = '';
+  el.innerHTML = `<div class="ry">
+    <div class="ry-barra">
+      <div class="ry-semana">
+        <button class="icon-btn" data-anio="-1" aria-label="Año anterior">‹</button>
+        <div><span class="ry-eti">Aguinaldo</span><strong>${anio}</strong></div>
+        <button class="icon-btn" data-anio="1" aria-label="Año siguiente" ${anio >= new Date().getFullYear() ? 'disabled' : ''}>›</button>
+      </div>
+      ${empresasA.length > 1 ? `<div class="segmento ry-empresas" role="tablist">
+        <button class="${!st.agEmp ? 'activo' : ''}" data-ae="">Todas · ${ag.data.length}</button>
+        ${empresasA.map((x) => `<button class="${st.agEmp === x.id ? 'activo' : ''}" data-ae="${x.id}">${esc(x.nombre_corto)} · ${ag.data.filter((a) => empDeCentro(centroDe(a)) === x.id).length}</button>`).join('')}</div>` : ''}
+      ${centros.length > 1 ? `<div class="ry-centros" role="tablist">
+        <button class="pill ${!st.agCentro ? 'activa' : ''}" data-ac="">Todos <span>${ag.data.filter(deEmp).length}</span></button>
+        ${centros.map((c) => `<button class="pill ${st.agCentro === c ? 'activa' : ''}" data-ac="${c}">${esc(nombreCentro(c))} <span>${ag.data.filter((a) => deEmp(a) && centroDe(a) === c).length}</span></button>`).join('')}
+      </div>` : ''}
+    </div>
+    <section class="ry-resumen" id="ag-resumen"></section>
+    ${ag.data.length ? `<section class="panel ry-hoja"><div class="tabla-wrap"><table class="tabla ry-tabla ag-tabla">
+      <thead><tr><th>Colaborador</th><th class="num">Aguinaldo</th><th class="num">Abonado</th><th class="num">Falta</th><th class="ry-acc"></th></tr></thead>
+      <tbody id="ag-filas"></tbody></table></div></section>`
+      : `<div class="vacio">No hay aguinaldos capturados para ${anio}.</div>`}
+    <div class="ag-pie">
+      ${sinAg.length ? `<button class="btn btn-ghost" id="ag-agregar">＋ Agregar aguinaldo</button><small class="mut">${sinAg.length} persona${sinAg.length === 1 ? '' : 's'} activa${sinAg.length === 1 ? '' : 's'} sin aguinaldo en ${anio}</small>` : ''}
+    </div>
+    <p class="nota">Cada abono se registra como gasto de Nómina en el lugar de trabajo de la persona. Si el pago ya está capturado en Gastos, desmarca esa casilla al abonar para no duplicarlo. La ley pide pagar el aguinaldo antes del 20 de diciembre.</p>
+  </div>`;
+  el = el.querySelector('.ry');
+
+  const fila = (a) => {
+    const e = persona(a.empleado_id), ab = abonosDe(a), ok = pagado(a), ult = ab.slice(-1)[0];
+    return `<tr class="${ok ? 'ry-pagado' : ''}" data-ag="${a.id}">
+      <td data-l="Colaborador"><div class="ry-quien"><span class="avatar">${iniciales(e.nombre)}</span><div><strong>${esc(e.nombre || '—')}</strong>
+        <small>${esc(e.puesto || '—')}${st.agCentro ? '' : ` · ${esc(nombreCentro(centroDe(a)))}`}${e.fecha_ingreso ? ` · ${antig(e.fecha_ingreso)}` : ''}</small></div></div></td>
+      <td class="num" data-l="Aguinaldo"><button class="link-btn" data-agedit="${a.id}" title="Cambiar monto">${fmt(a.monto)}</button></td>
+      <td class="num" data-l="Abonado">${ab.length ? `<button class="link-btn" data-aghist="${a.id}" title="Ver abonos">${fmt(abonado(a))}</button><small>${ab.length} abono${ab.length === 1 ? '' : 's'}</small>` : '<span class="mut">—</span>'}</td>
+      <td class="num ry-neto" data-l="Falta">${ok ? '<span class="mut">—</span>' : fmt(falta(a))}</td>
+      <td class="ry-acc">${ok
+        ? `<div class="ry-ok"><span class="ry-check">Pagado</span><small>${ult ? `${esc(ult.forma_pago || '')} · ${fmtFecha(ult.fecha)}` : ''}</small></div>`
+        : `<div class="ag-btns">${ab.length || Number(a.monto) ? `<button class="btn btn-sm btn-ghost" data-agabono="${a.id}">Abonar</button>` : ''}
+            <button class="btn btn-sm btn-primary" data-agpagar="${a.id}">${ab.length ? 'Liquidar' : 'Pagar'}</button></div>`}</td></tr>`;
+  };
+  const pintarResumen = () => {
+    const l = visibles(), total = l.reduce((s, a) => s + Number(a.monto), 0), entregado = l.reduce((s, a) => s + Math.min(abonado(a), Number(a.monto)), 0);
+    const hechos = l.filter(pagado).length, conAbono = l.filter((a) => !pagado(a) && abonado(a) > 0).length, pend = l.filter((a) => !pagado(a));
+    const pct = total ? Math.round((entregado / total) * 100) : 0;
+    const r = el.querySelector('#ag-resumen'); if (!r) return;
+    r.innerHTML = `
+      <div class="ry-cifra"><span>Aguinaldos ${anio}</span><strong>${fmt(total)}</strong><small>${empresasA.length > 1 && !st.agEmp
+        ? empresasA.map((x) => `${esc(x.nombre_corto)} ${fmt(l.filter((a) => empDeCentro(centroDe(a)) === x.id).reduce((s, a) => s + Number(a.monto), 0))}`).join(' · ')
+        : `${l.length} persona${l.length === 1 ? '' : 's'}`}</small></div>
+      <div class="ry-cifra"><span>Entregado</span><strong class="pos">${fmt(entregado)}</strong><small>${hechos} pagado${hechos === 1 ? '' : 's'}${conAbono ? ` · ${conAbono} con abono` : ''}</small></div>
+      <div class="ry-cifra"><span>Falta entregar</span><strong>${fmt(Math.max(0, total - entregado))}</strong><small>${pend.length} pendiente${pend.length === 1 ? '' : 's'}</small></div>
+      <div class="ry-avance"><div class="ry-pista"><span style="width:${pct}%"></span></div><small>${pct} % entregado</small></div>
+      <div class="ry-todos">${pend.length ? `<select id="ag-forma" aria-label="Forma de pago">${METODOS.map((m) => `<option>${m}</option>`).join('')}</select>
+        <button class="btn btn-primary" id="ag-todos">Liquidar ${pend.length === 1 ? '1 pendiente' : `${pend.length} pendientes`}</button>` : l.length ? '<span class="ry-listo">Aguinaldos pagados completos</span>' : ''}</div>`;
+    r.querySelector('#ag-todos')?.addEventListener('click', (ev) => liquidarTodos(ev));
+  };
+  const encabezado = (c) => {
+    const l = visibles().filter((a) => centroDe(a) === c), pend = l.filter((a) => !pagado(a));
+    return `<tr class="ry-grupo"><td colspan="5"><div class="ry-g">
+      <div class="ry-g-n"><b>${esc(nombreCentro(c))}</b><span>${l.length} persona${l.length === 1 ? '' : 's'}</span></div>
+      <div class="ry-g-c"><span>Aguinaldos <b>${fmt(l.reduce((s, a) => s + Number(a.monto), 0))}</b></span>${pend.length
+        ? `<span>Falta <b>${fmt(pend.reduce((s, a) => s + falta(a), 0))}</b></span>` : '<span class="ry-g-ok">Pagado completo</span>'}</div></div></td></tr>`;
+  };
+  const pintarFilas = () => {
+    const tb = el.querySelector('#ag-filas'); if (!tb) return pintarResumen();
+    const porEmpresa = empresasA.length > 1 && !st.agEmp;
+    const orden = (a, b) => (pagado(a) - pagado(b)) || (persona(a.empleado_id).nombre || '').localeCompare(persona(b.empleado_id).nombre || '', 'es');
+    let ultima = null;
+    tb.innerHTML = centros.filter((c) => !st.agCentro || c === st.agCentro).map((c) => {
+      const ce = empDeCentro(c);
+      let cab = '';
+      if (porEmpresa && ce !== ultima) {
+        const l = visibles().filter((a) => empDeCentro(centroDe(a)) === ce);
+        cab = `<tr class="ry-emp"><td colspan="5"><div class="ry-g"><b>${esc(nomEmp(ce))}</b><span>${l.length} persona${l.length === 1 ? '' : 's'} · Aguinaldos <b>${fmt(l.reduce((s, a) => s + Number(a.monto), 0))}</b></span></div></td></tr>`;
+      }
+      ultima = ce;
+      return cab + encabezado(c) + visibles().filter((a) => centroDe(a) === c).sort(orden).map(fila).join('');
+    }).join('') || '<tr><td colspan="5" class="vacio">Sin aguinaldos en este filtro.</td></tr>';
+    pintarResumen();
+  };
+  pintarFilas();
+  const recargar = () => aguinaldos(el.parentElement);
+
+  el.querySelectorAll('[data-anio]').forEach((b) => b.addEventListener('click', () => { st.agAnio = anio + Number(b.dataset.anio); recargar(); }));
+  el.querySelectorAll('[data-ae]').forEach((b) => b.addEventListener('click', () => { st.agEmp = b.dataset.ae || null; st.agCentro = null; recargar(); }));
+  el.querySelectorAll('[data-ac]').forEach((b) => b.addEventListener('click', () => { st.agCentro = b.dataset.ac || null; recargar(); }));
+  const porId = (id) => ag.data.find((x) => x.id === id);
+
+  // Abonar / Pagar / Liquidar: el mismo formulario, con el monto que falta o uno parcial
+  const abonar = (a, completo) => {
+    const e = persona(a.empleado_id);
+    const modal = abrirModal({
+      titulo: `${completo ? (abonado(a) ? 'Liquidar' : 'Pagar') : 'Abono'} · aguinaldo de ${e.nombre}`,
+      cuerpo: `<form class="form" id="agf"><div class="ry-recibo">
+          <div><span>Aguinaldo ${anio}</span><strong>${fmt(a.monto)}</strong></div>
+          ${abonado(a) ? `<div><span>Ya abonado</span><strong class="neg">−${fmt(abonado(a))}</strong></div>` : ''}
+          <div class="ry-recibo-tot"><span>Falta</span><strong>${fmt(falta(a))}</strong></div></div>
+        <div class="form-2"><label>Monto que se entrega<input type="number" name="monto" min="1" step="0.01" max="${falta(a).toFixed(2)}" value="${completo ? falta(a).toFixed(2) : ''}" ${completo ? '' : 'autofocus'}></label>
+          <label>Fecha<input type="date" name="fecha" value="${hoyISO()}"></label></div>
+        <div class="form-2"><label>Forma de pago<select name="forma">${METODOS.map((m) => `<option>${m}</option>`).join('')}</select></label>
+          <label>Nota <small>(opcional)</small><input name="nota" maxlength="200"></label></div>
+        <label class="opcion opcion-linea"><input type="checkbox" name="gasto" checked> Registrar como gasto de Nómina en ${esc(nombreCentro(centroDe(a)))}</label></form>`,
+      pie: `<button class="btn btn-ghost" id="agf-no">Cancelar</button><button class="btn btn-primary" id="agf-si">Guardar</button>`,
+    });
+    const f = modal.querySelector('#agf');
+    modal.querySelector('#agf-no').addEventListener('click', cerrarModal);
+    modal.querySelector('#agf-si').addEventListener('click', async (x) => {
+      const m = Math.round(Number(f.monto.value) * 100) / 100;
+      if (!(m > 0)) return toast('Escribe el monto', true);
+      if (m > falta(a) + 0.009) return toast(`El abono no puede ser mayor a lo que falta (${fmt(falta(a))})`, true);
+      const btn = x.currentTarget; btn.disabled = true;
+      const { error } = await db().rpc('aguinaldo_abonar', { p_aguinaldo: a.id, p_monto: m, p_fecha: f.fecha.value || hoyISO(),
+        p_forma: f.forma.value, p_notas: f.nota.value.trim(), p_con_gasto: f.gasto.checked });
+      if (error) { btn.disabled = false; return toast(error.message, true); }
+      cerrarModal(); toast(m >= falta(a) - 0.009 ? `Aguinaldo de ${e.nombre} pagado` : `Abono de ${fmt(m)} registrado`); recargar();
+    });
+  };
+  el.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-agabono],[data-agpagar]'); if (!b) return;
+    abonar(porId(b.dataset.agabono || b.dataset.agpagar), !!b.dataset.agpagar);
+  });
+
+  // Historial de abonos, con opción de quitar uno (también borra su gasto)
+  el.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-aghist]'); if (!b) return;
+    const a = porId(b.dataset.aghist), e = persona(a.empleado_id);
+    const modal = abrirModal({ titulo: `Abonos · aguinaldo de ${e.nombre}`,
+      cuerpo: `<ul class="lista-pagos">${abonosDe(a).map((x) => `<li><div><strong>${fmt(x.monto)}</strong><small>${fmtFecha(x.fecha)} · ${esc(x.forma_pago || '')}${x.notas ? ' · ' + esc(x.notas) : ''}${x.gasto_id ? '' : ' · sin gasto'}</small></div>
+          <button class="icon-btn peligro" data-agborrar="${x.id}" aria-label="Quitar abono" title="Quitar abono">✕</button></li>`).join('')}</ul>
+        <p class="nota">Aguinaldo ${fmt(a.monto)} · abonado ${fmt(abonado(a))} · falta ${fmt(falta(a))}</p>`,
+      pie: '<button class="btn btn-primary" id="agh-ok">Listo</button>' });
+    modal.querySelector('#agh-ok').addEventListener('click', cerrarModal);
+    modal.addEventListener('click', async (x) => {
+      const q = x.target.closest('[data-agborrar]'); if (!q) return;
+      const ab = abo.data.find((y) => y.id === q.dataset.agborrar);
+      if (!confirm(`¿Quitar el abono de ${fmt(ab.monto)} del ${fmtFecha(ab.fecha)}?${ab.gasto_id ? '\nTambién se borra su gasto de Nómina.' : ''}`)) return;
+      const { error } = await db().from('aguinaldo_abonos').delete().eq('id', ab.id);
+      if (error) return toast(error.message, true);
+      if (ab.gasto_id) await db().from('gastos').delete().eq('id', ab.gasto_id);
+      cerrarModal(); toast('Abono quitado'); recargar();
+    });
+  });
+
+  // Cambiar el monto del aguinaldo (o quitarlo si no tiene abonos)
+  el.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-agedit]'); if (!b) return;
+    const a = porId(b.dataset.agedit), e = persona(a.empleado_id);
+    const modal = abrirModal({ titulo: `Aguinaldo ${anio} · ${e.nombre}`,
+      cuerpo: `<form class="form" id="age"><label>Monto del aguinaldo<input type="number" name="monto" min="0" step="0.01" value="${Number(a.monto)}"></label>
+        <label>Lugar de trabajo<select name="centro">${centrosNomina(centroDe(a))}</select></label>
+        <label>Nota <small>(opcional)</small><input name="notas" maxlength="200" value="${esc(a.notas || '')}"></label>
+        ${abonado(a) ? `<p class="nota">Ya tiene ${fmt(abonado(a))} abonados.</p>` : ''}</form>`,
+      pie: `${abonosDe(a).length ? '' : '<button class="btn btn-ghost peligro" id="age-del">Quitar</button>'}<button class="btn btn-ghost" id="age-no">Cancelar</button><button class="btn btn-primary" id="age-si">Guardar</button>` });
+    const f = modal.querySelector('#age');
+    modal.querySelector('#age-no').addEventListener('click', cerrarModal);
+    modal.querySelector('#age-del')?.addEventListener('click', async () => {
+      if (!confirm(`¿Quitar el aguinaldo de ${e.nombre}?`)) return;
+      const { error } = await db().from('aguinaldos').delete().eq('id', a.id);
+      if (error) return toast(error.message, true);
+      cerrarModal(); toast('Aguinaldo quitado'); recargar();
+    });
+    modal.querySelector('#age-si').addEventListener('click', async () => {
+      const m = Number(f.monto.value);
+      if (!(m >= 0) || f.monto.value === '') return toast('Escribe el monto', true);
+      if (m < abonado(a) - 0.009) return toast(`No puede ser menor a lo ya abonado (${fmt(abonado(a))})`, true);
+      const { error } = await db().from('aguinaldos').update({ monto: m, centro_id: f.centro.value || null, notas: f.notas.value.trim() || null }).eq('id', a.id);
+      if (error) return toast(error.message, true);
+      cerrarModal(); toast('Aguinaldo actualizado'); recargar();
+    });
+  });
+
+  // Agregar aguinaldo a alguien que no tiene
+  el.querySelector('#ag-agregar')?.addEventListener('click', () => {
+    const modal = abrirModal({ titulo: `Agregar aguinaldo ${anio}`,
+      cuerpo: `<form class="form" id="agn"><label>Colaborador<select name="emp">${sinAg.map((e) => `<option value="${e.id}">${esc(e.nombre)} · ${esc(nombreCentro(e.centro_id))}</option>`).join('')}</select></label>
+        <label>Monto del aguinaldo<input type="number" name="monto" min="0" step="0.01"></label>
+        <label>Nota <small>(opcional)</small><input name="notas" maxlength="200"></label></form>`,
+      pie: `<button class="btn btn-ghost" id="agn-no">Cancelar</button><button class="btn btn-primary" id="agn-si">Guardar</button>` });
+    const f = modal.querySelector('#agn');
+    modal.querySelector('#agn-no').addEventListener('click', cerrarModal);
+    modal.querySelector('#agn-si').addEventListener('click', async () => {
+      const m = Number(f.monto.value), e = persona(f.emp.value);
+      if (f.monto.value === '' || !(m >= 0)) return toast('Escribe el monto', true);
+      const { error } = await db().from('aguinaldos').insert({ org_id: estado.miembro.org_id, empleado_id: e.id, centro_id: e.centro_id || null,
+        anio, monto: m, notas: f.notas.value.trim() || null });
+      if (error) return toast(error.message, true);
+      cerrarModal(); toast(`Aguinaldo de ${e.nombre} agregado`); recargar();
+    });
+  });
+
+  async function liquidarTodos(ev) {
+    const pend = visibles().filter((a) => !pagado(a)), forma = el.querySelector('#ag-forma')?.value || METODOS[0];
+    const suma = pend.reduce((s, a) => s + falta(a), 0);
+    if (!confirm(`¿Registrar el pago de lo que falta a ${pend.length} persona${pend.length === 1 ? '' : 's'} por ${fmt(suma)}, en ${forma.toLowerCase()} y con fecha de hoy?\nCada pago se registra como gasto de Nómina.`)) return;
+    const btn = ev.target.closest('button'); if (btn) btn.disabled = true;
+    let ok = 0;
+    for (const a of pend) {
+      const { error } = await db().rpc('aguinaldo_abonar', { p_aguinaldo: a.id, p_monto: Math.round(falta(a) * 100) / 100, p_fecha: hoyISO(),
+        p_forma: forma, p_notas: '', p_con_gasto: true });
+      if (error) toast(`${persona(a.empleado_id).nombre}: ${error.message}`, true); else ok++;
+    }
+    toast(`${ok} aguinaldo${ok === 1 ? '' : 's'} pagado${ok === 1 ? '' : 's'}`); recargar();
+  }
+}
+// Centros de las dos empresas para elegir dónde se carga el aguinaldo
+const centrosNomina = (sel) => (estado.todosCentros || estado.centros)
+  .filter((c) => c.activo !== false)
+  .map((c) => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('');

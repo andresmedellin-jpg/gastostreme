@@ -233,6 +233,24 @@
       T('nomina_lineas').push(l);
       return l.id;
     },
+    aguinaldo_abonar: ({ p_aguinaldo, p_monto, p_fecha, p_forma, p_notas, p_con_gasto = true }) => {
+      const a = T('aguinaldos').find((x) => x.id === p_aguinaldo);
+      if (!a) throw new Error('Aguinaldo no encontrado');
+      if (!(p_monto > 0)) throw new Error('Monto inválido');
+      const e = T('empleados').find((x) => x.id === a.empleado_id) || {};
+      const centro = a.centro_id || e.centro_id, c = T('centros').find((x) => x.id === centro);
+      let g = null;
+      if (p_con_gasto) {
+        g = nuevaFila('gastos', { org_id: a.org_id, empresa_id: c?.empresa_id || e.empresa_id, centro_id: centro, fecha: p_fecha,
+          monto: Math.round(p_monto * 100) / 100, concepto: `Aguinaldo ${a.anio} — ${e.nombre}`, proveedor: e.nombre, categoria: 'Nómina',
+          forma_pago: p_forma, notas: p_notas || null, capturado_por: miembro()?.nombre });
+        T('gastos').push(g);
+      }
+      const ab = nuevaFila('aguinaldo_abonos', { org_id: a.org_id, aguinaldo_id: a.id, monto: Math.round(p_monto * 100) / 100, fecha: p_fecha,
+        forma_pago: p_forma, notas: p_notas || null, gasto_id: g ? g.id : null });
+      T('aguinaldo_abonos').push(ab);
+      return ab.id;
+    },
   };
   function sumar(iso, n) { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); }
 

@@ -739,12 +739,19 @@
         { id: id('tar'), org_id: ORG, centro_id: torre.id, servicio: 'agua', modo: 'tarifa', precio: 31.5, cargo_fijo: 45 });
     }
 
+    // Aguinaldos del año: dos semanas de sueldo a cada quien; a un par se le dio un abono
+    const anioAg = new Date().getFullYear();
+    const aguinaldos = empleados.filter((e) => e.activo !== false).map((e) => ({ id: id('agu'), org_id: ORG, empleado_id: e.id, centro_id: e.centro_id,
+      anio: anioAg, monto: Math.round(Number(e.salario_semanal || 0) * 2), notas: null }));
+    const aguinaldo_abonos = aguinaldos.slice(0, 2).map((a) => ({ id: id('aga'), org_id: ORG, aguinaldo_id: a.id, monto: Math.round(a.monto / 2),
+      fecha: `${anioAg}-12-05`, forma_pago: 'Efectivo', notas: null, gasto_id: null }));
+
     const todoJunto = {
       organizaciones: [{ id: ORG, nombre: 'Galcor', plan: 'demo' }],
       miembros,
       empresas: [E, E2], centros, productos, inventario_movs, ingresos, gastos, cuentas_por_cobrar, pagos, empleados,
       nomina_periodos, nomina_lineas, asistencia, vacaciones, prestamos, prestamo_abonos, tareas_plantilla, tareas,
-      cotizaciones, contratos, unidades, cuotas: [], medidores, lecturas, recibos_servicio, tarifas_servicio, activos, pasivos, activo_contrato, tipo_cambio: [], prospectos, inversion_publicidad,
+      cotizaciones, aguinaldos, aguinaldo_abonos, contratos, unidades, cuotas: [], medidores, lecturas, recibos_servicio, tarifas_servicio, activos, pasivos, activo_contrato, tipo_cambio: [], prospectos, inversion_publicidad,
     };
     if (MEDCO) {            // las dos empresas juntas, con los nombres de Treme y MEDCO
       E.nombre = 'Desarrollos y Proyectos MEDCO'; E.nombre_corto = 'MEDCO';
@@ -762,6 +769,9 @@
     ['unidades', 'contratos', 'tareas_plantilla', 'tareas', 'medidores', 'lecturas', 'recibos_servicio', 'tarifas_servicio'].forEach((t) => { D[t] = D[t].filter((r) => cen.has(r.centro_id)); });
     const emps = new Set(D.empleados.map((e) => e.id));
     ['nomina_lineas', 'asistencia', 'vacaciones', 'prestamos'].forEach((t) => { D[t] = D[t].filter((r) => emps.has(r.empleado_id)); });
+    D.aguinaldos = D.aguinaldos.filter((r) => emps.has(r.empleado_id));
+    const ags = new Set(D.aguinaldos.map((a) => a.id));
+    D.aguinaldo_abonos = D.aguinaldo_abonos.filter((a) => ags.has(a.aguinaldo_id));
     const pres = new Set(D.prestamos.map((p) => p.id));
     D.prestamo_abonos = D.prestamo_abonos.filter((a) => pres.has(a.prestamo_id));
     const prods = new Set(D.productos.map((p) => p.id));

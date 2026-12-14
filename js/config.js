@@ -97,7 +97,7 @@ export const MODULOS = [
   { id: 'patrimonio', grupo: 'Finanzas',  titulo: 'Patrimonio',       icono: ICONOS.patrimonio, roles: ['dueno','socio'], listo: true },
   { id: 'personal',   grupo: 'Operación', titulo: 'Nómina y equipo',  icono: ICONOS.personal,   roles: ['dueno','administracion','encargado'], listo: true },
   // Nómina del grupo: raya semanal, vacaciones y préstamos de las dos empresas en un solo lugar (en Grupo)
-  { id: 'rayas',      grupo: 'Finanzas',  titulo: 'Nómina',           icono: ICONOS.nomina,     roles: ['dueno','administracion'], listo: true, vista: 'personal', tabs: ['nomina', 'empleados', 'vacaciones', 'prestamos'] },
+  { id: 'rayas',      grupo: 'Finanzas',  titulo: 'Nómina',           icono: ICONOS.nomina,     roles: ['dueno','administracion'], listo: true, vista: 'personal', tabs: ['nomina', 'empleados', 'vacaciones', 'prestamos', 'aguinaldos'] },
   // Personal separado en el menú (solo si la marca lo pide con sus ids en "modulos"; usan el módulo de Personal)
   { id: 'nomina',      grupo: 'Personal', titulo: 'Nómina',      icono: ICONOS.nomina,      roles: ['dueno','administracion'], listo: true, opcional: true, vista: 'personal', tab: 'nomina' },
   { id: 'asistencia',  grupo: 'Personal', titulo: 'Asistencia',  icono: ICONOS.asistencia,  roles: ['dueno','administracion','encargado'], listo: true, opcional: true, vista: 'personal', tab: 'asistencia' },

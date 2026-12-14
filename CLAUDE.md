@@ -52,6 +52,10 @@ que hagas todo tú (GitHub, Supabase) y le digas el resultado. Lee también `REA
    **Nómina del grupo (24/11/2026, petición de Andrés):** Raya semanal, Vacaciones y Préstamos viven SOLO en Grupo → "Nómina"
    (módulo `rayas` en MODULOS, vista `personal` con `tabs`), con las dos empresas juntas: filtro Todas · Treme · MEDCO, total con
    desglose por empresa y la hoja agrupada empresa → centro. En Treme y MEDCO "Nómina y equipo" queda con Hoy y Plantilla.
+   **Aguinaldos (14/12/2026, 0047):** pestaña "Aguinaldos" en Grupo → Nómina. `aguinaldos` (uno por persona y año, `monto` lo decide
+   Andrés, `centro_id` = dónde se carga) y `aguinaldo_abonos`. Abonar / Pagar / Liquidar llaman `app.aguinaldo_abonar` (abono + gasto de
+   Nómina "Aguinaldo AAAA — Nombre" en el centro, ligado en `gasto_id`; casilla para no crear gasto si ya se capturó). Quitar un abono borra
+   su gasto. 2026 cargado de la hoja de Andrés: 36 personas, $191,100 (Julio, Chito = Sergio Chávez y Chaparro = Manuel Delgado cargados a Escobedo).
    Gastos: centros como botones con lo gastado en el mes (sin menú desplegable), también en el formulario.
    Patrimonio (reorganizado 09/11/2026): Panorama = 4 cifras (valor total con dólares, renta, rendimiento, deuda aparte), "Por revisar"
    plegado, barra de ocupación (rentado / disponible / uso propio) con la proyección plegada, tabla por plaza o dueño legal (toca una
