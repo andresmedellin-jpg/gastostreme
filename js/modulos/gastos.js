@@ -1,6 +1,6 @@
 import { CATEGORIAS, CATEGORIA_AYUDA, FORMAS_PAGO, MESES, BUCKET_COMPROBANTES , catIco } from '../config.js';
 import { sb, db, todo, estado, esAdmin, tieneRol, fmt, fmtFecha, hoyISO, esc, toast, abrirModal, cerrarModal,
-         comprimirImagen, blobADataURL, abrirComprobante } from '../lib.js';
+         comprimirImagen, blobADataURL, abrirComprobante, normalizar } from '../lib.js';
 
 // Casa y Socios cuentan como cualquier centro: todo sale de la empresa. Victoria no los ve: lo impide la base
 // (puede_ver_centro). Los menús solo muestran centros con en_gastos (las plazas que solo son de rentas no).
@@ -13,7 +13,7 @@ const f = {                                // filtros vigentes
 };
 let datos = [];                            // gastos del mes (todos los centros visibles)
 let porPagar = [];                         // pedidos a proveedores sin pagar (cualquier mes)
-const CAMPOS = 'id, fecha, monto, concepto, proveedor, categoria, forma_pago, tiene_comprobante, notas, centro_id, empresa_id, capturado_por, estado, fecha_vencimiento, fecha_pago';
+const CAMPOS = 'id, fecha, monto, concepto, proveedor, categoria, forma_pago, tiene_comprobante, folio_factura, notas, centro_id, empresa_id, capturado_por, estado, fecha_vencimiento, fecha_pago';
 let raiz;
 
 export async function render(view) {
@@ -321,7 +321,7 @@ function pintarPorPagar() {
         <td class="mut nowrap" data-l="Pedido">${fmtFecha(g.fecha)}</td>
         <td class="nowrap ${g.fecha_vencimiento && g.fecha_vencimiento < hoy ? 'neg fuerte' : 'mut'}" data-l="Vence">${g.fecha_vencimiento ? fmtFecha(g.fecha_vencimiento) : '—'}</td>
         <td data-l="Centro"><span class="tag">${esc(centro(g.centro_id)?.nombre || '—')}</span></td>
-        <td class="concepto" data-l="Concepto">${esc(g.concepto)}</td>
+        <td class="concepto" data-l="Concepto">${g.folio_factura ? `<span class="mut">Factura ${esc(g.folio_factura)} · </span>` : ''}${esc(g.concepto)}</td>
         <td class="mut corto" data-l="Proveedor">${esc(g.proveedor || '—')}</td>
         <td class="num fuerte" data-l="Monto">${fmt(g.monto)}</td>
         <td class="acciones">${tieneRol(['administracion', 'operacion']) ? `<button class="icon-btn" data-editar-pp="${g.id}" title="Corregir pedido" aria-label="Corregir pedido">✎</button>` : ''}<button class="btn btn-sm btn-primary" data-pagar="${g.id}" title="Marcar pagado">Pagar</button></td>
@@ -363,6 +363,11 @@ function marcarPagado(id) {
     const monto = Number(form.monto.value);
     if (!(monto > 0)) return toast('El monto debe ser mayor a cero', true);
     if (!form.fecha_pago.value) return toast('Pon la fecha de pago', true);
+    // Pago menor a la factura: queda como abono y la factura sigue por lo que falta
+    if (monto < Number(g.monto) - 0.5) {
+      if (!confirm(`Es menos que la factura (${fmt(g.monto)}). Se registra como abono y quedan ${fmt(Number(g.monto) - monto)} por pagar. ¿Continuar?`)) return;
+      return aplicarPagoAFactura(g, { monto, fecha: form.fecha_pago.value, forma_pago: form.forma_pago.value }, archivo, btn);
+    }
     btn.disabled = true; btn.textContent = 'Guardando…';
     try {
       const cambios = { estado: 'pagado', fecha_pago: form.fecha_pago.value, forma_pago: form.forma_pago.value,
@@ -413,6 +418,10 @@ function abrirFormulario(g = null) {
     titulo: g ? 'Corregir gasto' : 'Nuevo gasto',
     cuerpo: `
       <form id="gf" class="form" novalidate>
+        <label class="archivo">¿Tienes el XML de la factura? <small>(opcional: llena los datos solo)</small>
+          <input type="file" name="xml" accept=".xml,text/xml,application/xml">
+          <span class="archivo-estado" id="gf-xml">Sin XML</span>
+        </label>
         <fieldset class="opciones"><legend>¿Ya se pagó?</legend><div class="form-2">
           <label class="opcion opcion-linea"><input type="radio" name="estado" value="pagado" checked> Sí, ya se pagó</label>
           <label class="opcion opcion-linea"><input type="radio" name="estado" value="por_pagar"> No, es un pedido por pagar</label>
@@ -424,7 +433,10 @@ function abrirFormulario(g = null) {
           <label>Monto<input type="number" name="monto" required min="0.01" step="0.01" inputmode="decimal" placeholder="0.00"></label>
         </div>
         <label>Concepto<input name="concepto" required maxlength="200" placeholder="¿En qué se gastó?"></label>
-        <label>Proveedor <small>(opcional)</small><input name="proveedor" maxlength="120"></label>
+        <div class="form-2">
+          <label>Proveedor <small>(opcional)</small><input name="proveedor" maxlength="120"></label>
+          <label>No. de factura <small>(opcional)</small><input name="folio_factura" maxlength="40" placeholder="ej. FE93721"></label>
+        </div>
         <div class="form-2">
           <label>Categoría<select name="categoria">${Object.keys(CATEGORIAS).map((c) => `<option ${c === 'Otros' ? 'selected' : ''}>${c}</option>`).join('')}</select>
             <small class="sub" id="gf-cat-ayuda"></small></label>
@@ -436,6 +448,7 @@ function abrirFormulario(g = null) {
           <input type="file" name="archivo" accept="image/*,application/pdf" capture="environment">
           <span class="archivo-estado" id="gf-archivo">${g?.tiene_comprobante ? 'Ya tiene comprobante; si subes otro, lo reemplaza' : 'Sin comprobante'}</span>
         </label>
+        <div id="gf-aviso" class="gf-aviso" hidden></div>
       </form>`,
     pie: `<button class="btn btn-ghost" data-cerrar-btn>Cancelar</button>
           <button class="btn btn-primary" id="gf-guardar">${g ? 'Guardar cambios' : 'Guardar gasto'}</button>`,
@@ -463,6 +476,7 @@ function abrirFormulario(g = null) {
     form.monto.value = Number(g.monto);
     form.concepto.value = g.concepto || '';
     form.proveedor.value = g.proveedor || '';
+    form.folio_factura.value = g.folio_factura || '';
     form.categoria.value = CATEGORIAS[g.categoria] ? g.categoria : 'Otros';
     if (g.forma_pago && FORMAS_PAGO.includes(g.forma_pago)) form.forma_pago.value = g.forma_pago;
     form.fecha_vencimiento.value = g.fecha_vencimiento || '';
@@ -522,6 +536,32 @@ function abrirFormulario(g = null) {
     } catch (e) { lbl.textContent = 'Sin comprobante'; toast(e.message, true); }
   });
 
+  // XML de la factura (CFDI): llena proveedor, RFC, monto, fecha, número y concepto
+  let cfdi = null;             // { uuid, rfc }
+  form.xml.addEventListener('change', async () => {
+    const lbl = modal.querySelector('#gf-xml'), file = form.xml.files[0];
+    cfdi = null; lbl.textContent = 'Sin XML';
+    if (!file) return;
+    try {
+      const x = leerCFDI(await file.text());
+      if (x.tipo === 'P') throw new Error('Ese XML es un recibo de pago (complemento), no una factura');
+      cfdi = { uuid: x.uuid, rfc: x.rfc };
+      if (x.total) form.monto.value = x.total;
+      if (x.fecha) form.fecha.value = x.fecha;
+      if (x.emisor) { form.proveedor.value = x.emisor; form.proveedor.dispatchEvent(new Event('change')); }
+      if (x.folio) form.folio_factura.value = x.folio;
+      if (x.concepto && !form.concepto.value.trim()) form.concepto.value = x.concepto.slice(0, 200);
+      lbl.textContent = `✓ Factura ${x.folio || ''} de ${x.emisor || x.rfc || 'proveedor'} por ${fmt(x.total)}`;
+      modal.querySelector('#gf-aviso').hidden = true; confirmado = false;
+    } catch (e) { toast(e.message || 'No se pudo leer el XML', true); form.xml.value = ''; }
+  });
+
+  // Antes de guardar uno nuevo se busca si ya existe (lo capturó otra persona, o es el pago de una factura por pagar)
+  let confirmado = false;
+  form.addEventListener('input', (ev) => { if (ev.target.name !== 'notas') { confirmado = false; } });
+  const aviso = modal.querySelector('#gf-aviso');
+  const mostrarAviso = (html) => { aviso.innerHTML = html; aviso.hidden = false; aviso.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+
   modal.querySelector('#gf-guardar').addEventListener('click', async (ev) => {
     const btn = ev.currentTarget;
     const v = Object.fromEntries(new FormData(form));
@@ -530,6 +570,32 @@ function abrirFormulario(g = null) {
     if (!v.fecha) return toast('Pon la fecha', true);
     if (!(monto > 0)) return toast('El monto debe ser mayor a cero', true);
     if (!v.concepto.trim()) return toast('Escribe el concepto', true);
+
+    if (!g && !confirmado) {
+      btn.disabled = true; btn.textContent = 'Revisando…';
+      let r;
+      try { r = await buscarParecidos({ ...v, monto, cfdi }); }
+      catch (e) { r = null; console.warn(e); }
+      btn.disabled = false; btn.textContent = 'Guardar gasto';
+      if (r?.misma) {
+        return mostrarAviso(`<b>Esta factura ya está registrada.</b> No se vuelve a guardar.
+          ${filaParecido(r.misma)}`);
+      }
+      if (r && (r.facturas.length || r.parecidos.length)) {
+        confirmado = true;
+        mostrarAviso(`
+          ${r.facturas.length ? `<b>${esc(v.proveedor)} tiene ${r.facturas.length === 1 ? 'una factura' : r.facturas.length + ' facturas'} por pagar.</b>
+            ¿Este pago es de alguna? Así no queda duplicado.
+            ${r.facturas.map((x) => filaParecido(x, `<button type="button" class="btn btn-sm btn-primary" data-es-pago="${x.id}">Es el pago de esta</button>`)).join('')}` : ''}
+          ${r.parecidos.length ? `<b>Ya hay ${r.parecidos.length === 1 ? 'un gasto' : r.parecidos.length + ' gastos'} por ${fmt(monto)} en esos días.</b> Revisa que no sea el mismo:
+            ${r.parecidos.map((x) => filaParecido(x)).join('')}` : ''}
+          <p class="mut">Si es otro gasto, toca <b>Guardar de todos modos</b>.</p>`);
+        btn.textContent = 'Guardar de todos modos';
+        aviso.querySelectorAll('[data-es-pago]').forEach((b) => b.addEventListener('click', () =>
+          aplicarPagoAFactura(r.facturas.find((x) => x.id === b.dataset.esPago), { ...v, monto }, archivo, b)));
+        return;
+      }
+    }
 
     btn.disabled = true; btn.textContent = 'Guardando…';
     try {
@@ -542,8 +608,10 @@ function abrirFormulario(g = null) {
         estado: pendiente ? 'por_pagar' : 'pagado',
         forma_pago: pendiente ? null : v.forma_pago,
         fecha_vencimiento: pendiente ? (v.fecha_vencimiento || null) : null,
+        folio_factura: v.folio_factura.trim() || null,
         notas: v.notas.trim() || null,
       };
+      if (cfdi?.uuid) { campos.cfdi_uuid = cfdi.uuid; campos.rfc_emisor = cfdi.rfc || null; if (!g) campos.legacy_id = 'cfdi:' + cfdi.uuid; }
       if (pendiente) campos.fecha_pago = null;
       if (archivo) campos.comprobante_path = await subirComprobante(archivo, v.fecha);
       const { error } = g
@@ -572,4 +640,101 @@ async function subirComprobante({ blob, tipo, ext }, fecha) {
   // Si el almacenamiento rechaza la subida, se guarda dentro del registro (como hacía el Centro de Control)
   console.warn('Subida a almacenamiento falló, se guarda en la base:', error.message);
   return blobADataURL(blob);
+}
+
+// ================= FACTURAS: XML y duplicados =================
+function leerCFDI(texto) {
+  const doc = new DOMParser().parseFromString(texto, 'application/xml');
+  const porNombre = (n) => [...doc.getElementsByTagName('*')].filter((e) => e.localName === n);
+  const comp = porNombre('Comprobante')[0];
+  if (!comp) throw new Error('El archivo no parece una factura electrónica (CFDI)');
+  const at = (el, k) => el?.getAttribute(k) || el?.getAttribute(k.toLowerCase()) || '';
+  const emisor = porNombre('Emisor')[0], timbre = porNombre('TimbreFiscalDigital')[0];
+  const conceptos = porNombre('Concepto').map((c) => at(c, 'Descripcion').trim()).filter(Boolean);
+  const nombre = at(emisor, 'Nombre').trim();
+  return {
+    tipo: at(comp, 'TipoDeComprobante'),
+    total: Number(at(comp, 'Total')) || 0,
+    fecha: at(comp, 'Fecha').slice(0, 10),
+    folio: (at(comp, 'Serie') + at(comp, 'Folio')).trim(),
+    emisor: nombre ? nombre.toLowerCase().replace(/(^|[\s.,])\S/g, (m) => m.toUpperCase()).replace(/\b(S\.?a\.? De C\.?v\.?|Sa De Cv)\b/gi, '').replace(/[\s,]+$/, '') : '',
+    rfc: at(emisor, 'Rfc').toUpperCase(),
+    uuid: at(timbre, 'UUID').toUpperCase(),
+    concepto: conceptos.slice(0, 3).join(', ') + (conceptos.length > 3 ? '…' : ''),
+  };
+}
+
+// Las dos empresas: a veces uno lo captura en Treme y otro en MEDCO
+const ambas = () => sb.schema('app');
+const mismoProveedor = (a, b) => {
+  const x = normalizar(a), y = normalizar(b);
+  if (!x || !y) return false;
+  if (x.includes(y) || y.includes(x)) return true;
+  const p1 = x.split(/\s+/)[0], p2 = y.split(/\s+/)[0];
+  return p1.length >= 4 && p1 === p2;
+};
+const masDias = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+
+async function buscarParecidos(v) {
+  const cols = 'id, fecha, monto, concepto, proveedor, centro_id, estado, capturado_por, folio_factura, cfdi_uuid, rfc_emisor';
+  // 1) La misma factura: mismo UUID, o mismo proveedor y número
+  if (v.cfdi?.uuid) {
+    const { data } = await ambas().from('gastos').select(cols).or(`cfdi_uuid.ilike.${v.cfdi.uuid},legacy_id.ilike.cfdi:${v.cfdi.uuid}`).limit(1);
+    if (data?.length) return { misma: data[0] };
+  }
+  const folio = (v.folio_factura || '').trim();
+  if (folio) {
+    const { data } = await ambas().from('gastos').select(cols).ilike('folio_factura', folio).limit(20);
+    const m = (data || []).find((x) => mismoProveedor(x.proveedor, v.proveedor) || (v.cfdi?.rfc && x.rfc_emisor === v.cfdi.rfc));
+    if (m) return { misma: m };
+  }
+  // 2) Si es un pago: facturas por pagar de ese proveedor
+  let facturas = [];
+  if (v.estado !== 'por_pagar' && v.proveedor.trim()) {
+    const { data } = await ambas().from('gastos').select(cols).eq('estado', 'por_pagar').order('fecha');
+    facturas = (data || []).filter((x) => mismoProveedor(x.proveedor, v.proveedor) || (v.cfdi?.rfc && x.rfc_emisor === v.cfdi.rfc));
+  }
+  // 3) Mismo monto en ±10 días (cualquier centro: a veces cada quien lo pone en uno distinto)
+  const { data: mm } = await ambas().from('gastos').select(cols).eq('monto', Math.round(v.monto * 100) / 100)
+    .gte('fecha', masDias(v.fecha, -10)).lte('fecha', masDias(v.fecha, 10)).limit(10);
+  const parecidos = (mm || []).filter((x) => !facturas.some((y) => y.id === x.id));
+  return { misma: null, facturas, parecidos };
+}
+
+function filaParecido(x, boton = '') {
+  return `<div class="gf-par"><div><b>${fmt(x.monto)}</b> · ${fmtFecha(x.fecha)} · ${esc((estado.todosCentros || estado.centros).find((c) => c.id === x.centro_id)?.nombre || '')}
+    ${x.estado === 'por_pagar' ? '<span class="tag tag-aviso">Por pagar</span>' : ''}<br>
+    <span class="mut">${esc(x.proveedor || '')}${x.folio_factura ? ` · Factura ${esc(x.folio_factura)}` : ''} · ${esc(x.concepto || '')}
+    ${x.capturado_por ? ` · lo capturó ${esc(x.capturado_por)}` : ''}</span></div>${boton}</div>`;
+}
+
+// El pago que se está capturando corresponde a una factura por pagar: se marca pagada (o se abona) en vez de crear otro gasto
+async function aplicarPagoAFactura(fac, v, archivo, btn) {
+  btn.disabled = true; btn.textContent = 'Guardando…';
+  try {
+    const pago = Math.round(v.monto * 100) / 100, saldo = Number(fac.monto);
+    const comprobante = archivo ? await subirComprobante(archivo, v.fecha) : null;
+    if (pago >= saldo - 0.5) {
+      const cambios = { estado: 'pagado', fecha_pago: v.fecha, forma_pago: v.forma_pago, monto: pago };
+      if (comprobante) cambios.comprobante_path = comprobante;
+      const { error } = await ambas().from('gastos').update(cambios).eq('id', fac.id);
+      if (error) throw error;
+      toast('Factura marcada como pagada ✓');
+    } else {
+      // Pago parcial: un gasto por el pago y la factura queda por lo que falta
+      const { data: orig, error: e0 } = await ambas().from('gastos').select('org_id, empresa_id, centro_id, categoria, proveedor, concepto, folio_factura').eq('id', fac.id).single();
+      if (e0) throw e0;
+      const { error: e1 } = await ambas().from('gastos').insert({ ...orig, fecha: v.fecha, fecha_pago: v.fecha, monto: pago, estado: 'pagado',
+        forma_pago: v.forma_pago, concepto: `Abono a factura${orig.folio_factura ? ' ' + orig.folio_factura : ''} · ${orig.concepto}`.slice(0, 200),
+        notas: v.notas?.trim() || null, comprobante_path: comprobante, capturado_por: estado.miembro.nombre });
+      if (e1) throw e1;
+      const { error: e2 } = await ambas().from('gastos').update({ monto: Math.round((saldo - pago) * 100) / 100 }).eq('id', fac.id);
+      if (e2) throw e2;
+      toast(`Abono registrado ✓ Falta ${fmt(saldo - pago)} de esa factura`);
+    }
+    cerrarModal(); cargar();
+  } catch (e) {
+    toast('No se pudo guardar: ' + (e.message || e), true);
+    btn.disabled = false; btn.textContent = btn.id === 'mp-ok' ? 'Guardar pago' : 'Es el pago de esta';
+  }
 }

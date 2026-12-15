@@ -340,6 +340,13 @@ que hagas todo tú (GitHub, Supabase) y le digas el resultado. Lee también `REA
 - `nomina_pagar` ya no crea gasto si el pago es $0 (se borraron 18 gastos de nómina en $0; sus líneas quedan con gasto_id null).
 - Cobro del mes (cobranza.js) revisa en la base si el mes ya tiene pago antes de guardar (pago doble de Queso Crema, nov., borrado).
 - Andrés confirmó (15/12): los gastos "por pagar" (SM Logística, Home Center, Surtidor Eléctrico, Vigu) están bien; no tocarlos.
+- **Facturas por pagar para Victoria y aviso de duplicados (15/12/2026, 0050; Andrés: "me pasa mucho que yo meto gastos y Victoria
+  también"):** `gastos.folio_factura` (campo "No. de factura"; se llenó de los conceptos "Factura XXXX"). En Nuevo gasto, "XML de la factura"
+  (`leerCFDI`) llena monto, fecha, proveedor, número y concepto, y guarda `cfdi_uuid`, `rfc_emisor`, `legacy_id 'cfdi:<UUID>'`.
+  Antes de guardar uno nuevo (`buscarParecidos`, en las DOS empresas): misma factura (UUID, o número + proveedor) = no se guarda; si es un
+  pago y el proveedor tiene facturas por pagar → "Es el pago de esta" (`aplicarPagoAFactura`: completo = la marca pagada; menor = gasto
+  "Abono a factura …" y la factura queda por lo que falta); mismo monto ±10 días = aviso y "Guardar de todos modos". "Pagar" en la lista
+  de por pagar con monto menor también queda como abono. Victoria (operación) ya podía crear y pagar por pagar; ahora con control.
 - Posibles duplicados sin confirmar: Telcel $1,336 23/10 (Victoria y Andrés), AD Ingeniería $1,747.72 y cemento gris $1,475 del 17/06,
   Manuel Delgado 13/11 vacaciones + nómina $3,600.
 
