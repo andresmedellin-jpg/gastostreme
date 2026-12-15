@@ -402,6 +402,12 @@ function yaPago(r, k, m) {
     const w = conRecibo ? abrirVentana() : null;           // se abre dentro del clic para que el navegador no la bloquee
     if (conRecibo && !w) return;
     const btn = ev.currentTarget; btn.disabled = true; btn.textContent = 'Guardando…';
+    // Revisa en la base, no en pantalla: si otra persona (u otra pestaña) ya lo registró, avisa antes de duplicar
+    const periodos = ms.map((i) => `${st.anio}-${String(i + 1).padStart(2, '0')}-01`);
+    const ya = await db().from('pagos').select('periodo').eq('unidad_id', r.u.id).eq('concepto', k).in('periodo', periodos);
+    if (ya.data?.length && !confirm(`${ya.data.map((x) => MESES[+x.periodo.slice(5, 7) - 1]).join(', ')} ya tiene un pago registrado. ¿Registrar otro de todos modos?`)) {
+      w?.close(); btn.disabled = false; btn.textContent = conRecibo ? 'Guardar y sacar recibo' : 'Guardar'; return;
+    }
     const parte = Math.floor(monto / ms.length * 100) / 100;
     const { error } = await db().from('pagos').insert(ms.map((i, n) => ({
       org_id: estado.miembro.org_id, empresa_id: centro.empresa_id, centro_id: centro.id, unidad_id: r.u.id,

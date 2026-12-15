@@ -13,7 +13,7 @@ const f = {                                // filtros vigentes
 };
 let datos = [];                            // gastos del mes (todos los centros visibles)
 let porPagar = [];                         // pedidos a proveedores sin pagar (cualquier mes)
-const CAMPOS = 'id, fecha, monto, concepto, proveedor, categoria, forma_pago, comprobante_path, notas, centro_id, empresa_id, capturado_por, estado, fecha_vencimiento, fecha_pago';
+const CAMPOS = 'id, fecha, monto, concepto, proveedor, categoria, forma_pago, tiene_comprobante, notas, centro_id, empresa_id, capturado_por, estado, fecha_vencimiento, fecha_pago';
 let raiz;
 
 export async function render(view) {
@@ -147,6 +147,40 @@ async function cargar() {
   porPagar = pp.error ? [] : pp.data;
   refrescarSelectorCentro();
   pintar();
+  pasarComprobantesAlArchivo();
+}
+
+// El comprobante se pide solo al abrirlo (la lista ya no descarga los archivos)
+async function verComprobante(id) {
+  const { data, error } = await db().from('gastos').select('comprobante_path').eq('id', id).single();
+  if (error || !data?.comprobante_path) return toast('No se pudo abrir el comprobante', true);
+  abrirComprobante(data.comprobante_path);
+}
+
+// Del 13/10 al 15/12/2026 la subida de archivos estaba bloqueada y los comprobantes quedaron guardados dentro
+// del gasto (pesaban 44 MB). Cuando administración abre Gastos, se pasan al almacenamiento de a poco, sin estorbar.
+let pasando = false;
+async function pasarComprobantesAlArchivo() {
+  if (pasando || !esAdmin()) return;
+  pasando = true;
+  try {
+    for (let vuelta = 0; vuelta < 10; vuelta++) {
+      const { data: ids } = await db().from('gastos').select('id').like('comprobante_path', 'data:%').limit(5);
+      if (!ids?.length) break;
+      for (const { id } of ids) {
+        const { data: g } = await db().from('gastos').select('id, fecha, comprobante_path').eq('id', id).single();
+        if (!g?.comprobante_path?.startsWith('data:')) continue;
+        const blob = await (await fetch(g.comprobante_path)).blob();
+        const tipo = blob.type || 'application/octet-stream';
+        const ext = tipo.includes('pdf') ? 'pdf' : tipo.includes('png') ? 'png' : tipo.includes('webp') ? 'webp' : 'jpg';
+        const ruta = `app/${estado.miembro.org_id}/${String(g.fecha).slice(0, 7)}/${crypto.randomUUID()}.${ext}`;
+        const up = await sb.storage.from(BUCKET_COMPROBANTES).upload(ruta, blob, { contentType: tipo, upsert: false });
+        if (up.error) return;                        // si el almacenamiento no responde, se intenta otro día
+        await db().from('gastos').update({ comprobante_path: sb.storage.from(BUCKET_COMPROBANTES).getPublicUrl(ruta).data.publicUrl }).eq('id', g.id);
+      }
+    }
+  } catch (e) { console.warn('Paso de comprobantes:', e); }
+  finally { pasando = false; }
 }
 
 // Gastos que entran según el selector de centro
@@ -245,7 +279,7 @@ function pintarTabla() {
       <td class="mut" data-l="Forma">${g.estado === 'por_pagar' ? '<span class="tag tag-aviso">Por pagar</span>' : esc(g.forma_pago || '—')}</td>
       <td class="num fuerte" data-l="Monto">${fmt(g.monto)}</td>
       <td class="acciones">
-        ${g.comprobante_path ? `<button class="icon-btn" data-ver="${g.id}" title="Ver comprobante" aria-label="Ver comprobante">📎</button>` : ''}
+        ${g.tiene_comprobante ? `<button class="icon-btn" data-ver="${g.id}" title="Ver comprobante" aria-label="Ver comprobante">📎</button>` : ''}
         ${editor ? `<button class="icon-btn" data-editar="${g.id}" title="Corregir gasto" aria-label="Corregir gasto">✎</button>` : ''}
         ${admin || (editor && g.capturado_por === yo) ? `<button class="icon-btn peligro" data-borrar="${g.id}" title="Eliminar gasto" aria-label="Eliminar gasto">✕</button>` : ''}
       </td></tr>`;
@@ -253,8 +287,7 @@ function pintarTabla() {
   raiz.querySelector('#g-tfoot').innerHTML =
     `<tr><td colspan="6">${d.length} registro${d.length === 1 ? '' : 's'}</td><td class="num fuerte">${fmt(suma(d))}</td><td></td></tr>`;
 
-  tbody.querySelectorAll('[data-ver]').forEach((b) => b.addEventListener('click', () =>
-    abrirComprobante(datos.find((g) => g.id === b.dataset.ver)?.comprobante_path)));
+  tbody.querySelectorAll('[data-ver]').forEach((b) => b.addEventListener('click', () => verComprobante(b.dataset.ver)));
   tbody.querySelectorAll('[data-borrar]').forEach((b) => b.addEventListener('click', () => borrar(b.dataset.borrar)));
   tbody.querySelectorAll('[data-editar]').forEach((b) => b.addEventListener('click', () =>
     abrirFormulario(datos.find((g) => g.id === b.dataset.editar))));
@@ -314,7 +347,7 @@ function marcarPagado(id) {
         <label>Forma de pago<select name="forma_pago">${FORMAS_PAGO.map((x) => `<option>${x}</option>`).join('')}</select></label>
         <label class="archivo">Factura o comprobante <small>(opcional)</small>
           <input type="file" name="archivo" accept="image/*,application/pdf">
-          <span class="archivo-estado" id="mp-archivo">${g.comprobante_path ? 'Ya tiene un archivo; si subes otro, lo reemplaza' : 'Sin archivo'}</span>
+          <span class="archivo-estado" id="mp-archivo">${g.tiene_comprobante ? 'Ya tiene un archivo; si subes otro, lo reemplaza' : 'Sin archivo'}</span>
         </label>
       </form>`,
     pie: `<button class="btn btn-ghost" data-cerrar-btn>Cancelar</button><button class="btn btn-primary" id="mp-ok">Guardar pago</button>`,
@@ -401,7 +434,7 @@ function abrirFormulario(g = null) {
         <label>Notas <small>(opcional)</small><textarea name="notas" rows="2"></textarea></label>
         <label class="archivo">Comprobante <small>(foto o PDF)</small>
           <input type="file" name="archivo" accept="image/*,application/pdf" capture="environment">
-          <span class="archivo-estado" id="gf-archivo">${g?.comprobante_path ? 'Ya tiene comprobante; si subes otro, lo reemplaza' : 'Sin comprobante'}</span>
+          <span class="archivo-estado" id="gf-archivo">${g?.tiene_comprobante ? 'Ya tiene comprobante; si subes otro, lo reemplaza' : 'Sin comprobante'}</span>
         </label>
       </form>`,
     pie: `<button class="btn btn-ghost" data-cerrar-btn>Cancelar</button>

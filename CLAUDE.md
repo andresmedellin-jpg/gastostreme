@@ -331,6 +331,18 @@ que hagas todo tú (GitHub, Supabase) y le digas el resultado. Lee también `REA
 - Acordado: los pagos con IVA se capturan por lo que realmente depositan (con IVA). Hay efectivo depositado en BBVA y en Banregio
   (Banregio aún no tiene lector: falta un estado de cuenta de muestra). Cuenta BBVA Maestra PyME Treme ····4972.
 
+## Revisión y limpieza (15/12/2026, 0048–0049, petición de Andrés: "tiene muchos errores míos y tuyos")
+- **Comprobantes:** del 13/10 al 15/12 ningún archivo se subió al almacenamiento (solo había permisos para anon, el sistema viejo) y
+  la app los guardaba dentro del gasto (168 gastos, 44 MB). 0048: política `app_subir_comprobantes` (authenticated, ruta
+  `app/<org>/…`, `es_miembro`); las de anon quedaron en false (nadie sin sesión sube ni lista). `gastos.tiene_comprobante` (0049,
+  columna generada): la lista de Gastos ya no descarga los archivos; el 📎 pide `comprobante_path` al abrirlo.
+  `pasarComprobantesAlArchivo()` (gastos.js) pasa los `data:` al almacenamiento de 5 en 5 cuando administración abre Gastos.
+- `nomina_pagar` ya no crea gasto si el pago es $0 (se borraron 18 gastos de nómina en $0; sus líneas quedan con gasto_id null).
+- Cobro del mes (cobranza.js) revisa en la base si el mes ya tiene pago antes de guardar (pago doble de Queso Crema, nov., borrado).
+- Andrés confirmó (15/12): los gastos "por pagar" (SM Logística, Home Center, Surtidor Eléctrico, Vigu) están bien; no tocarlos.
+- Posibles duplicados sin confirmar: Telcel $1,336 23/10 (Victoria y Andrés), AD Ingeniería $1,747.72 y cemento gris $1,475 del 17/06,
+  Manuel Delgado 13/11 vacaciones + nómina $3,600.
+
 ## Pendiente / ideas acordadas
 - **Conciliación bancaria** (Andrés la quiere): subir estados de cuenta de 3 cuentas; comparar cada movimiento con
   lo capturado (monto exacto, fecha ±2-3 días, tipo); estados ✅ registrado / 🟡 posible / 🔴 falta / ⚪ ignorar
