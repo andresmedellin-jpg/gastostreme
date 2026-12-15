@@ -6,6 +6,10 @@ import { db, todo, estado, tieneRol, esAdmin, fmt, fmtFecha, hoyISO, esc, toast,
 import { abrirVentanaRecibo } from '../recibo.js';
 import { reciboIngreso, reciboDeAbono } from '../recibo-ingreso.js';
 import { cifrasMes, tarjetasCobro } from '../cobro-mes.js';
+import { adeudoRenta } from '../adeudos-renta.js';
+
+// Cifras grandes del Resumen sin centavos (se leen más rápido); en tablas y recibos siguen los centavos
+const fmt0 = (n) => (Number(n) < 0 ? '-' : '') + '$' + Math.abs(Math.round(Number(n) || 0)).toLocaleString('es-MX');
 
 const PRIVADOS = [];   // Casa y Socios sí son gasto de la empresa (todo sale de la empresa); Victoria no los ve por la base
 const FUENTES = {
@@ -53,6 +57,7 @@ export async function render(view) {
         <select id="i-anio" aria-label="Año">${anios.map((a) => `<option>${a}</option>`).join('')}</select>
       </div>
     </div>
+    <div id="i-pend" class="ex-pend" hidden></div>
     <div id="i-cuerpo"><div class="cargando">Cargando…</div></div>`;
   if (estado.mundo) st.empresa = '';   // la empresa se escoge arriba (Grupo / Treme / MEDCO)
   view.querySelector('#i-mes').value = st.mes;
@@ -140,6 +145,54 @@ async function cargar() {
   const pp = await todo(() => db().from('gastos').select('id, empresa_id, centro_id, monto').eq('estado', 'por_pagar'));
   porPagar = (pp.data || []).filter((r) => !PRIVADOS.includes(centroDe(r.centro_id)?.tipo)).map((r) => ({ ...r, monto: Number(r.monto) }));
   pintar();
+  cargarPendientes();
+}
+
+// "Necesita tu atención" (15/12/2026): lo que hay que resolver, cada cosa con su liga. Solo aparece lo que sí hay.
+async function cargarPendientes() {
+  const caja = raiz.querySelector('#i-pend');
+  if (!caja) return;
+  const hoy = hoyISO(), items = [];
+  const consultas = [];
+  if (tieneRol(['administracion', 'operacion'])) consultas.push((async () => {
+    const { data } = await db().from('gastos').select('monto, fecha_vencimiento').eq('estado', 'por_pagar').not('fecha_vencimiento', 'is', null).lt('fecha_vencimiento', hoy);
+    if (data?.length) items.push({ orden: 1, tono: 'neg', n: data.length, txt: `factura${data.length === 1 ? '' : 's'} vencida${data.length === 1 ? '' : 's'} por pagar`,
+      monto: data.reduce((t, r) => t + Number(r.monto), 0), href: '#/gastos' });
+  })());
+  if (tieneRol(['administracion', 'cobranza'])) consultas.push((async () => {
+    const d = new Date(); d.setMonth(d.getMonth() - 3); d.setDate(1);
+    const [c, p, a] = await Promise.all([
+      db().from('contratos').select('id, activo, monto, moneda, fecha_inicio, dia_pago, centro_id').eq('activo', true),
+      todo(() => db().from('pagos').select('contrato_id, periodo').eq('concepto', 'renta').gte('periodo', d.toISOString().slice(0, 10))),
+      db().from('v_saldos_cxc').select('*').eq('tipo', 'adeudo_inicial'),
+    ]);
+    if (c.error || p.error) return;
+    const deben = (c.data || []).filter((r) => (r.moneda || 'MXN') !== 'USD')
+      .map((r) => adeudoRenta(r, p.data || [], (a.data || []).find((x) => x.contrato_id === r.id))).filter((x) => x.total > 0);
+    if (deben.length) items.push({ orden: 2, tono: 'aviso', n: deben.length, txt: `renta${deben.length === 1 ? '' : 's'} atrasada${deben.length === 1 ? '' : 's'}`,
+      monto: deben.reduce((t, x) => t + x.total, 0), href: '#/rentas' });
+  })());
+  if (padronEly) {
+    // Mantenimiento de Elysium del mes pasado: unidades con cuota que no pagaron nada
+    const ant = new Date(); ant.setDate(1); ant.setMonth(ant.getMonth() - 1);
+    const per = `${ant.getFullYear()}-${String(ant.getMonth() + 1).padStart(2, '0')}-01`;
+    const conCuota = new Set(padronEly.cuotas.filter((q) => q.concepto === 'mantenimiento' && q.activo && Number(q.monto) > 0).map((q) => q.unidad_id));
+    const pagaron = new Set(pagosCuota.filter((x) => x.concepto === 'mantenimiento' && String(x.periodo).slice(0, 10) === per).map((x) => x.unidad_id));
+    const faltan = [...conCuota].filter((u) => !pagaron.has(u)).length;
+    if (faltan) items.push({ orden: 3, tono: 'aviso', n: faltan, txt: `unidad${faltan === 1 ? '' : 'es'} de ${CONDOMINIO} sin pagar el mantenimiento de ${MESES[ant.getMonth()].toLowerCase()}`,
+      href: `#/treme/cobranza?vista=mes&concepto=mantenimiento&mes=${ant.getMonth()}&anio=${ant.getFullYear()}` });
+  }
+  if (tieneRol(['administracion']) && document.querySelector('#nav a[data-mod="prospectos"], #nav a[data-mods*="prospectos"]')) consultas.push((async () => {
+    const { count } = await db().from('prospectos').select('id', { count: 'exact', head: true })
+      .eq('estado', 'nuevo').is('primera_respuesta', null).lt('creado_en', new Date(Date.now() - 3600e3).toISOString());
+    if (count) items.push({ orden: 4, tono: 'neg', n: count, txt: `prospecto${count === 1 ? '' : 's'} sin contestar`, href: '#/prospectos' });
+  })());
+  await Promise.allSettled(consultas);
+  if (!raiz.contains(caja)) return;
+  items.sort((a, b) => a.orden - b.orden);
+  caja.hidden = !items.length;
+  caja.innerHTML = items.length ? `<span class="ex-pend-tit">Necesita tu atención</span>${items.map((x) =>
+    `<a class="ex-pend-item ${x.tono}" href="${x.href}"><b>${x.n}</b> ${esc(x.txt)}${x.monto ? ` <span>${fmt0(x.monto)}</span>` : ''}</a>`).join('')}` : '';
 }
 
 // Cuotas de mantenimiento y luz de las unidades activas de Elysium (solo dueños y administración ven estas cifras)
@@ -217,7 +270,7 @@ function pintar() {
     <section class="ex-hero">
       <div class="ex-util">
         <span class="ex-eti">Utilidad neta · ${esc(nomMes)} ${st.anio}</span>
-        <strong class="ex-grande">${fmt(util)}</strong>
+        <strong class="ex-grande">${fmt0(util)}</strong>
         <div class="ex-util-pie">
           <span>${tIng ? `Margen <b>${margen}%</b>` : 'Ingresos − egresos'}</span>
           ${delta(util, ant.util, nomAnt)}
@@ -227,11 +280,9 @@ function pintar() {
       <div class="ex-mini">
         ${kpi('Ingresos', tIng, ant.ing, nomAnt, `${ing.length} cobros y registros`, tendencia.map((t) => t.ing), '#0F7A4F')}
         ${kpi('Egresos', tGas, ant.gas, nomAnt, `${gas.length} gastos pagados`, tendencia.map((t) => t.gas), '#8B1A1A', true)}
-        <div class="ex-kpi"><span class="ex-eti">Por pagar a proveedores</span><strong>${fmt(tPP)}</strong>
+        <div class="ex-kpi ex-ancho"><span class="ex-eti">Por pagar a proveedores</span><strong>${fmt0(tPP)}</strong>
           <small>${pp.length ? `${pp.length} pedido${pp.length !== 1 ? 's' : ''} pendiente${pp.length !== 1 ? 's' : ''}; cuenta${pp.length !== 1 ? 'n' : ''} al pagarse` : 'Sin pedidos pendientes'}</small>
           ${tPP ? `<a class="ex-liga" href="#/gastos">Ver en Gastos →</a>` : ''}</div>
-        <div class="ex-kpi"><span class="ex-eti">Promedio 6 meses</span><strong>${fmt(tendencia.reduce((s2, t) => s2 + t.util, 0) / tendencia.length)}</strong>
-          <small>Utilidad mensual promedio</small></div>
       </div>
     </section>
 
@@ -248,8 +299,8 @@ function pintar() {
       const mE = iE ? Math.round(uE / iE * 100) : 0;
       return `<button type="button" class="ex-empresa" data-ir-emp="${e.id}" style="--c:${COLOR_EMPRESA(e, k)}">
         <span class="ex-empresa-nom"><i></i>${esc(e.nombre)}</span>
-        <strong>${fmt(uE)}</strong><span class="ex-sub">Utilidad · ${iE ? `margen ${mE}%` : 'sin ingresos este mes'}</span>
-        <dl><div><dt>Ingresos</dt><dd>${fmt(iE)}</dd></div><div><dt>Egresos</dt><dd>${fmt(gE)}</dd></div></dl>
+        <strong>${fmt0(uE)}</strong><span class="ex-sub">Utilidad · ${iE ? `margen ${mE}%` : 'sin ingresos este mes'}</span>
+        <dl><div><dt>Ingresos</dt><dd>${fmt0(iE)}</dd></div><div><dt>Egresos</dt><dd>${fmt0(gE)}</dd></div></dl>
         <span class="ex-margen"><span style="width:${Math.max(0, Math.min(100, mE))}%"></span></span>
         <span class="ex-ver">Ver solo ${esc(e.nombre_corto)} →</span></button>`;
     }).join('')}</section>` : ''}
@@ -328,7 +379,7 @@ function delta(v, prev, nomAnt, inverso) {
   return `<span class="ex-delta ${p === 0 ? '' : bueno ? 'sube' : 'baja'}">${p > 0 ? '▲' : p < 0 ? '▼' : '='} ${txt} <span>vs. ${esc(nomAnt)}</span></span>`;
 }
 function kpi(t, v, prev, nomAnt, sub, serie, color, inverso) {
-  return `<div class="ex-kpi"><span class="ex-eti">${t}</span><strong>${fmt(v)}</strong>${delta(v, prev, nomAnt, inverso)}<small>${sub}</small>${chispa(serie, color)}</div>`;
+  return `<div class="ex-kpi"><span class="ex-eti">${t}</span><strong>${fmt0(v)}</strong>${delta(v, prev, nomAnt, inverso)}<small>${sub}</small>${chispa(serie, color)}</div>`;
 }
 // Línea pequeña de seis puntos
 function chispa(serie, color) {
@@ -383,6 +434,16 @@ function estilos() {
   .ex-util .ex-delta.sube { color:#6EE7B7; } .ex-util .ex-delta.baja { color:#FCA5A5; } .ex-util .ex-delta span { color:rgba(255,255,255,.5); }
   .ex-util .ex-chispa { margin-top:auto; height:54px; opacity:.9; }
   .ex-mini { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+  .ex-mini .ex-ancho { grid-column:1 / -1; }
+  .ex-pend { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 14px; }
+  .ex-pend-tit { font-size:10.5px; font-weight:600; letter-spacing:.12em; text-transform:uppercase; color:var(--text-3); margin-right:4px; }
+  .ex-pend-item { display:inline-flex; align-items:baseline; gap:6px; padding:8px 12px; border-radius:10px; border:1px solid var(--border); background:var(--surface);
+    color:var(--text); text-decoration:none; font-size:13.5px; box-shadow:var(--shadow); }
+  .ex-pend-item b { font-variant-numeric:tabular-nums; }
+  .ex-pend-item span { color:var(--text-3); font-size:12.5px; font-variant-numeric:tabular-nums; }
+  .ex-pend-item.neg { border-color:#E9C3C3; background:#FDF6F6; } .ex-pend-item.neg b { color:#A42323; }
+  .ex-pend-item.aviso { border-color:#ECD9A8; background:#FFFBF0; } .ex-pend-item.aviso b { color:#8A6110; }
+  .ex-pend-item:hover { border-color:var(--border-2); }
   .ex-kpi { background:var(--surface); border:1px solid var(--border); border-radius:14px; box-shadow:var(--shadow); padding:16px 18px 12px; display:flex; flex-direction:column; gap:4px; min-width:0; }
   .ex-kpi strong { font-size:24px; font-weight:600; letter-spacing:-.03em; font-feature-settings:"tnum"; }
   .ex-kpi small { font-size:12px; }

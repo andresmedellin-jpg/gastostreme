@@ -350,6 +350,18 @@ que hagas todo tú (GitHub, Supabase) y le digas el resultado. Lee también `REA
 - Posibles duplicados sin confirmar: Telcel $1,336 23/10 (Victoria y Andrés), AD Ingeniería $1,747.72 y cemento gris $1,475 del 17/06,
   Manuel Delgado 13/11 vacaciones + nómina $3,600.
 
+## Diseño más limpio (15/12/2026, Andrés: "haz todo")
+- **Gastos:** la nómina (gastos "Nómina — Nombre") se junta en un renglón "Raya · N personas" por día de pago y empresa (por día y centro
+  si hay un centro elegido); al tocarlo se abre (`rayasAbiertas`). Si se busca o se filtra Nómina se ven sueltos. Las gráficas por
+  categoría y por centro van plegadas en "Ver análisis del mes" (se recuerda en `localStorage g:analisis`). Centros: una fila por empresa
+  que se desliza de lado ("Todo el grupo" al inicio de la primera).
+- **Resumen:** franja "Necesita tu atención" arriba (`cargarPendientes`, solo lo que sí hay, cada uno con liga): facturas vencidas por pagar,
+  rentas atrasadas (misma regla de `adeudos-renta.js`), unidades de Elysium sin pagar el mantenimiento del mes pasado, prospectos sin
+  contestar. Se quitó "Promedio 6 meses"; "Por pagar" va a lo ancho. Cifras grandes sin centavos (`fmt0`); tablas y recibos con centavos.
+- **Celular:** barra de abajo con máximo 5 botones; si hay más, 4 + "Más" (hoja `#nav-mas`). Nombres cortos en el celular (`CORTOS` en app.js).
+- **Botones:** un solo botón negro por pantalla; los de las tablas (Pagar, Cobrar, Registrar pago) van con contorno y los secundarios del
+  encabezado sin borde.
+
 ## Pendiente / ideas acordadas
 - **Conciliación bancaria** (Andrés la quiere): subir estados de cuenta de 3 cuentas; comparar cada movimiento con
   lo capturado (monto exacto, fecha ±2-3 días, tipo); estados ✅ registrado / 🟡 posible / 🔴 falta / ⚪ ignorar

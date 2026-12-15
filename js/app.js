@@ -243,6 +243,9 @@ function gruposDe(w) {
 const ultimoDeGrupo = (() => { try { return JSON.parse(localStorage.getItem('nav:grupos') || '{}') || {}; } catch (e) { return {}; } })();
 const ICONO = (id) => MODULOS.find((m) => m.id === id)?.icono || '';
 
+// Nombre corto para la barra de abajo del celular (los largos salían cortados: "Nómina y eq…")
+const CORTOS = { 'Torre Elysium': 'Elysium', 'Nómina y equipo': 'Equipo', 'Resumen del grupo': 'Resumen', 'Gastos consolidados': 'Gastos',
+  'Material de obra': 'Material', 'Luz, gas y agua': 'Servicios', 'Importar datos': 'Importar', 'Cobranza Elysium': 'Cobranza' };
 function pintarNav(w, todos) {
   // Empresa: botón con la activa y menú con las demás
   const logoDe = (x) => x.logo && LOGOS[x.logo];
@@ -268,8 +271,21 @@ function pintarNav(w, todos) {
       items.push({ id: g.id, href: `#/${w.id}/${destino.id}`, titulo: g.titulo, icono: ICONO(g.icono), mods: g.mods.map((x) => x.id) });
     }
   });
-  $('nav').innerHTML = items.map((it) => `<a href="${it.href}" data-mod="${it.mods[0]}" data-mods="${it.mods.join(',')}">
-    <span class="mx-ico" aria-hidden="true">${it.icono}</span><span class="mx-txt">${esc(it.titulo)}</span></a>`).join('');
+  // En celular la barra de abajo lleva máximo 5 botones: los 4 primeros y "Más" con el resto (15/12/2026)
+  const VISIBLES = items.length > 5 ? 4 : 5;
+  $('nav').innerHTML = items.map((it, i) => `<a href="${it.href}" data-mod="${it.mods[0]}" data-mods="${it.mods.join(',')}" class="${i >= VISIBLES ? 'mx-extra' : ''}">
+    <span class="mx-ico" aria-hidden="true">${it.icono}</span><span class="mx-txt"><span class="mx-largo">${esc(it.titulo)}</span><span class="mx-corto">${esc(CORTOS[it.titulo] || it.titulo)}</span></span></a>`).join('')
+    + (items.length > VISIBLES ? `<button type="button" class="mx-mas" id="nav-mas-btn" aria-haspopup="menu" aria-expanded="false">
+      <span class="mx-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></span><span class="mx-txt">Más</span></button>` : '');
+  let hoja = $('nav-mas');
+  if (!hoja) { hoja = document.createElement('div'); hoja.id = 'nav-mas'; hoja.className = 'mx-mas-hoja'; hoja.setAttribute('role', 'menu'); hoja.hidden = true; document.body.appendChild(hoja); }
+  hoja.innerHTML = items.slice(VISIBLES).map((it) => `<a role="menuitem" href="${it.href}" data-mods="${it.mods.join(',')}">
+    <span class="mx-ico" aria-hidden="true">${it.icono}</span>${esc(it.titulo)}</a>`).join('');
+  hoja.hidden = true;
+  $('nav-mas-btn')?.addEventListener('click', (e) => {
+    e.stopPropagation(); hoja.hidden = !hoja.hidden; $('nav-mas-btn').setAttribute('aria-expanded', String(!hoja.hidden));
+  });
+  hoja.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => { hoja.hidden = true; }));
   document.body.classList.toggle('con-nav-abajo', items.length > 1);
 }
 
@@ -289,6 +305,7 @@ async function avisoProspectos() {
 setInterval(() => { if (estado.miembro) avisoProspectos(); }, 5 * 60e3);
 
 window.addEventListener('hashchange', navegar);
+document.addEventListener('click', (e) => { const h = $('nav-mas'); if (h && !h.hidden && !e.target.closest('#nav-mas')) h.hidden = true; });
 
 async function navegar() {
   if (!estado.miembro) return;
@@ -320,6 +337,9 @@ async function navegar() {
   pintarNav(w, todos);
   avisoProspectos();
   document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('active', a.dataset.mods.split(',').includes(mod.id)));
+  document.querySelectorAll('#nav-mas a').forEach((a) => a.classList.toggle('activo', a.dataset.mods.split(',').includes(mod.id)));
+  $('nav-mas-btn')?.classList.toggle('active', !!document.querySelector('#nav a.mx-extra.active'));
+  if ($('nav-mas')) $('nav-mas').hidden = true;
   // Pestañas del grupo (Cobranza: Rentas | Mantenimiento; Edificio: Equipo | Bodegas)
   const grupo = gruposDe(w).find((g) => g.mods.some((x) => x.id === mod.id));
   if (grupo) { ultimoDeGrupo[grupo.id] = mod.id; try { localStorage.setItem('nav:grupos', JSON.stringify(ultimoDeGrupo)); } catch (e) { /* sin memoria */ } }

@@ -12,6 +12,7 @@ const f = {                                // filtros vigentes
   categoria: '', forma: '', q: '',
 };
 let datos = [];                            // gastos del mes (todos los centros visibles)
+const rayasAbiertas = new Set();          // rayas (nómina agrupada) abiertas en la tabla
 let porPagar = [];                         // pedidos a proveedores sin pagar (cualquier mes)
 const CAMPOS = 'id, fecha, monto, concepto, proveedor, categoria, forma_pago, tiene_comprobante, folio_factura, notas, centro_id, empresa_id, capturado_por, estado, fecha_vencimiento, fecha_pago';
 let raiz;
@@ -30,10 +31,13 @@ export async function render(view) {
     <nav class="cx" id="g-centro" aria-label="Centro"></nav>
     <div class="kpis" id="g-kpis"></div>
     <section class="panel" id="g-porpagar" hidden></section>
-    <div class="grid-2">
-      <section class="panel"><h3>Por categoría</h3><div id="g-cats"></div></section>
-      <section class="panel"><h3>Por centro</h3><div id="g-centros"></div></section>
-    </div>
+    <details class="g-analisis" id="g-analisis">
+      <summary>Ver análisis del mes <small>por categoría y por centro</small></summary>
+      <div class="grid-2">
+        <section class="panel"><h3>Por categoría</h3><div id="g-cats"></div></section>
+        <section class="panel"><h3>Por centro</h3><div id="g-centros"></div></section>
+      </div>
+    </details>
     <section class="panel">
       <div class="panel-head">
         <h3 id="g-titulo-tabla">Gastos</h3>
@@ -57,6 +61,8 @@ export async function render(view) {
   sel('g-mes').value = f.mes; sel('g-anio').value = f.anio;
   // al cambiar de empresa arriba, el centro elegido de la otra empresa ya no aplica
   if (f.centro !== 'todos' && !(f.centro.startsWith('emp:') ? estado.empresas.some((e) => 'emp:' + e.id === f.centro) : estado.centros.some((c) => c.id === f.centro))) f.centro = 'todos';
+  try { sel('g-analisis').open = localStorage.getItem('g:analisis') === '1'; } catch { /* sin almacenamiento */ }
+  sel('g-analisis').addEventListener('toggle', (e) => { try { localStorage.setItem('g:analisis', e.target.open ? '1' : '0'); } catch { /* */ } });
   sel('g-q').value = f.q; sel('g-cat').value = f.categoria; sel('g-forma').value = f.forma;
 
   sel('g-mes').addEventListener('change', (e) => { f.mes = +e.target.value; cargar(); });
@@ -127,7 +133,8 @@ function refrescarSelectorCentro() {
     return `<div class="cx-grupo cx-otra"><span class="cx-otra-eti" style="--e:var(--${mundo})">${esc(e.nombre_corto)}</span>
       ${cs.map((c) => `<button class="cx-chip cero" data-ir="${mundo}|${c.id}" title="Ver los gastos de ${esc(nombreCorto(c))} en ${esc(e.nombre_corto)}"><span>${esc(nombreCorto(c))}</span></button>`).join('')}</div>`;
   }).join('') : '';
-  s.innerHTML = chip('todos', varias ? 'Todo el grupo' : 'Todos los centros', suma(() => true), 'cx-todos') + bloques + otras;
+  const todos = chip('todos', varias ? 'Todo el grupo' : 'Todos los centros', suma(() => true), 'cx-todos');
+  s.innerHTML = (bloques + otras).replace('<div class="cx-grupo">', '<div class="cx-grupo">' + todos) || todos;
 }
 const fmtCorto = (n) => n >= 1e6 ? `$${(n / 1e6).toFixed(1)} M` : n >= 1e3 ? `$${Math.round(n / 1e3)} mil` : fmt(n);
 
@@ -268,9 +275,38 @@ function pintarTabla() {
   const admin = esAdmin();
   const editor = tieneRol(['administracion', 'operacion']);
   const yo = estado.miembro?.nombre;
-  tbody.innerHTML = d.map((g) => {
+  // La nómina (un gasto por persona) se junta en un renglón por día de pago y centro; al tocarlo se abre.
+  // Si se busca o se filtra por Nómina se ven sueltos.
+  const juntar = !f.q && f.categoria !== 'Nómina';
+  const esRaya = (g) => juntar && g.categoria === 'Nómina' && /^Nómina — /.test(g.concepto || '');
+  const grupos = new Map();
+  const unCentro = f.centro !== 'todos' && !f.centro.startsWith('emp:');
+  const claveRaya = (g) => g.fecha + '|' + (unCentro ? g.centro_id : g.empresa_id);
+  d.filter(esRaya).forEach((g) => { const k = claveRaya(g); grupos.set(k, [...(grupos.get(k) || []), g]); });
+  const filas = [], vistos = new Set();
+  d.forEach((g) => {
+    const k = claveRaya(g), grupo = esRaya(g) ? grupos.get(k) : null;
+    if (!grupo || grupo.length < 2) { filas.push(filaUna(g)); return; }
+    if (vistos.has(k)) return;
+    vistos.add(k);
+    const abierto = rayasAbiertas.has(k), formas = [...new Set(grupo.map((x) => x.forma_pago || '—'))];
+    filas.push(`<tr class="g-raya ${abierto ? 'abierta' : ''}" data-raya="${esc(k)}">
+      <td class="mut nowrap" data-l="Fecha">${fmtFecha(g.fecha)}</td>
+      <td data-l="Centro">${(() => { const cs = [...new Set(grupo.map((x) => x.centro_id))];
+        return cs.length === 1 ? `<span class="tag">${esc(centro(cs[0])?.nombre || '—')}</span>`
+          : `<span class="tag">${cs.length} centros</span>${estado.empresas.length > 1 ? ` <span class="mut">${esc(nombreEmpresa(g.empresa_id))}</span>` : ''}`; })()}</td>
+      <td class="concepto" data-l="Concepto"><b>Raya</b> · ${grupo.length} personas <span class="g-raya-ver">${abierto ? 'Ocultar' : 'Ver'}</span></td>
+      <td class="mut corto" data-l="Proveedor">—</td>
+      <td data-l="Categoría"><span class="tag tag-suave">${catIco('Nómina')}Nómina</span></td>
+      <td class="mut" data-l="Forma">${esc(formas.length === 1 ? formas[0] : 'Varias')}</td>
+      <td class="num fuerte" data-l="Monto">${fmt(suma(grupo))}</td>
+      <td class="acciones"></td></tr>`);
+    if (abierto) grupo.forEach((x) => filas.push(filaUna(x, 'g-raya-hija')));
+  });
+  tbody.innerHTML = filas.join('');
+  function filaUna(g, clase = '') {
     const c = centro(g.centro_id);
-    return `<tr>
+    return `<tr class="${clase}">
       <td class="mut nowrap" data-l="Fecha">${fmtFecha(g.fecha)}</td>
       <td data-l="Centro"><span class="tag">${esc(c?.nombre || '—')}</span></td>
       <td class="concepto" data-l="Concepto" title="${esc(g.notas || g.concepto)}">${esc(g.concepto)}</td>
@@ -283,10 +319,13 @@ function pintarTabla() {
         ${editor ? `<button class="icon-btn" data-editar="${g.id}" title="Corregir gasto" aria-label="Corregir gasto">✎</button>` : ''}
         ${admin || (editor && g.capturado_por === yo) ? `<button class="icon-btn peligro" data-borrar="${g.id}" title="Eliminar gasto" aria-label="Eliminar gasto">✕</button>` : ''}
       </td></tr>`;
-  }).join('');
+  }
   raiz.querySelector('#g-tfoot').innerHTML =
     `<tr><td colspan="6">${d.length} registro${d.length === 1 ? '' : 's'}</td><td class="num fuerte">${fmt(suma(d))}</td><td></td></tr>`;
 
+  tbody.querySelectorAll('[data-raya]').forEach((tr) => tr.addEventListener('click', () => {
+    const k = tr.dataset.raya; rayasAbiertas.has(k) ? rayasAbiertas.delete(k) : rayasAbiertas.add(k); pintarTabla();
+  }));
   tbody.querySelectorAll('[data-ver]').forEach((b) => b.addEventListener('click', () => verComprobante(b.dataset.ver)));
   tbody.querySelectorAll('[data-borrar]').forEach((b) => b.addEventListener('click', () => borrar(b.dataset.borrar)));
   tbody.querySelectorAll('[data-editar]').forEach((b) => b.addEventListener('click', () =>

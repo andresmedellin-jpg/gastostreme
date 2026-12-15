@@ -1037,3 +1037,47 @@ a.cbm-c:hover, button.cbm-c:hover { border-color: #101216; }
 .gf-par { display: flex; gap: 10px; align-items: center; justify-content: space-between; background: #fff; border: 1px solid #ECEAE3; border-radius: 10px; padding: 8px 10px; }
 .gf-par .btn { flex: none; }
 @media (max-width: 600px) { .gf-par { flex-direction: column; align-items: stretch; } }
+
+/* Gastos (15/12/2026): centros en una fila por empresa (se desliza de lado), análisis plegado, raya agrupada */
+#g-centro { flex-direction: column; flex-wrap: nowrap; gap: 8px; margin: 0; padding: 0; overflow: visible; }
+#g-centro > .cx-grupo { width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; border-left: 0; padding: 0 0 2px; }
+#g-centro > .cx-grupo::-webkit-scrollbar { display: none; }
+#g-centro .cx-chip { flex: none; }
+#g-centro .cx-todos { margin-right: 6px; }
+.g-analisis { margin: 0; }
+.g-analisis > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: baseline; gap: 8px; padding: 10px 14px;
+  border: 1px solid var(--border); border-radius: 10px; background: #fff; font-weight: 600; font-size: 13.5px; }
+.g-analisis > summary::-webkit-details-marker { display: none; }
+.g-analisis > summary::before { content: '›'; display: inline-block; transition: transform .15s; color: var(--text-3); }
+.g-analisis[open] > summary::before { transform: rotate(90deg); }
+.g-analisis > summary small { font-weight: 400; color: var(--text-3); }
+.g-analisis[open] > .grid-2 { margin-top: 12px; }
+.g-raya { cursor: pointer; }
+.g-raya:hover td { background: #FAF9F6; }
+.g-raya-ver { font-size: 12px; font-weight: 600; color: var(--text-3); margin-left: 6px; text-decoration: underline; text-underline-offset: 2px; }
+.g-raya-hija td { background: #FBFAF7; }
+.g-raya-hija td:first-child { box-shadow: inset 3px 0 0 var(--border-2); }
+
+/* Barra de abajo del celular: máximo 5 botones, el resto en "Más" (15/12/2026). En computadora no cambia nada. */
+.mx-mas, .mx-mas-hoja { display: none; }
+@media (max-width: 760px) {
+  body.con-nav-abajo .mx-tabs a.mx-extra { display: none; }
+  body.con-nav-abajo .mx-mas { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 2px; border: 0; background: none;
+    font: inherit; font-size: 10.5px; font-weight: 500; color: var(--text-3); min-width: 0; cursor: pointer; }
+  body.con-nav-abajo .mx-mas.active { color: var(--ink); font-weight: 600; }
+  body.con-nav-abajo .mx-mas.active .mx-ico { background: var(--ink); color: #fff; }
+  .mx-mas-hoja:not([hidden]) { display: grid; position: fixed; z-index: 60; right: 10px; left: 10px; bottom: calc(76px + env(safe-area-inset-bottom));
+    background: #fff; border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 12px 32px rgba(16,18,22,.16); padding: 6px; }
+  .mx-mas-hoja a { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 10px; color: var(--text); text-decoration: none; font-size: 15px; font-weight: 500; }
+  .mx-mas-hoja a.activo { background: #F4F3EF; font-weight: 600; }
+  .mx-mas-hoja .mx-ico { display: grid; place-items: center; width: 32px; color: var(--text-2); }
+}
+
+/* Un solo botón negro por pantalla (15/12/2026): los botones dentro de tablas y listas van con contorno */
+.tabla .btn.btn-primary, .gf-par .btn.btn-primary, .cfe-lista .btn.btn-primary {
+  background: #fff; color: var(--ink); border: 1px solid #C9CBD0; box-shadow: none; }
+.tabla .btn.btn-primary:hover, .gf-par .btn.btn-primary:hover, .cfe-lista .btn.btn-primary:hover { background: var(--ink); color: #fff; border-color: var(--ink); }
+#page-actions .btn-ghost { border-color: transparent; background: transparent; box-shadow: none; color: var(--text-2); }
+#page-actions .btn-ghost:hover { color: var(--ink); background: rgba(16,18,22,.05); }
+.mx-corto { display: none; }
+@media (max-width: 760px) { body.con-nav-abajo .mx-tabs .mx-largo { display: none; } body.con-nav-abajo .mx-tabs .mx-corto { display: inline; } }
