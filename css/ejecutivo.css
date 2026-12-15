@@ -1081,3 +1081,28 @@ a.cbm-c:hover, button.cbm-c:hover { border-color: #101216; }
 #page-actions .btn-ghost:hover { color: var(--ink); background: rgba(16,18,22,.05); }
 .mx-corto { display: none; }
 @media (max-width: 760px) { body.con-nav-abajo .mx-tabs .mx-largo { display: none; } body.con-nav-abajo .mx-tabs .mx-corto { display: inline; } }
+
+/* ===== Visual (15/12/2026): íconos, color por tipo de dinero, cifras cortas (js/visual.js) ===== */
+.ico { flex: none; vertical-align: -3px; }
+.vis > span:first-child { display: flex; align-items: center; gap: 7px; }
+.kpi-ico { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: #F1F0EC; color: var(--text-2); font-style: normal; flex: none; }
+.vis[data-tono="entra"] strong { color: #0F7A4F; } .vis[data-tono="entra"] .kpi-ico { background: #E3F3EB; color: #0F7A4F; }
+.vis[data-tono="sale"] strong { color: #9E2A2A; } .vis[data-tono="sale"] .kpi-ico { background: #F8E9E9; color: #9E2A2A; }
+.vis[data-tono="pend"] strong { color: #8A6110; } .vis[data-tono="pend"] .kpi-ico { background: #FBF1DC; color: #8A6110; }
+.vis[data-tono="alerta"] strong { color: #A42323; } .kpi.vis[data-tono="alerta"] { border-color: #EBC4C4; background: #FFF8F8; }
+.vis[data-tono="alerta"] .kpi-ico { background: #A42323; color: #fff; }
+.vis strong[title] { cursor: help; }
+/* Panel negro de Patrimonio: íconos claros y cifras blancas */
+.pz-m.vis .kpi-ico, .pz-neto.vis .kpi-ico { background: rgba(255,255,255,.1); color: rgba(255,255,255,.85); }
+.pz-m.vis strong, .pz-neto.vis strong { color: #fff !important; }
+/* Tarjetas de cobranza con anillo de avance */
+.cbm-c.cbm-v { display: flex !important; flex-direction: row !important; align-items: center; gap: 14px; }
+.cbm-v .cbm-anillo { flex: none; }
+.cbm-datos { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cbm-datos .cbm-eti { display: flex; align-items: center; gap: 6px; }
+.cbm-datos strong { font-size: 22px; } .cbm-datos strong small { font-size: 13px; font-weight: 500; color: var(--text-3); }
+.cbm-datos > small { display: flex; align-items: center; gap: 4px; color: var(--text-2); }
+.cbm-datos > small .ico { color: var(--text-3); }
+.cat-ico { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; margin-right: 6px; vertical-align: middle; font-style: normal;
+  color: var(--c); background: color-mix(in srgb, var(--c) 13%, #fff); flex: none; }
+.tag .cat-ico { width: 18px; height: 18px; border-radius: 5px; margin: 0 5px 0 -3px; }

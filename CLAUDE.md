@@ -361,6 +361,13 @@ que hagas todo tú (GitHub, Supabase) y le digas el resultado. Lee también `REA
 - **Celular:** barra de abajo con máximo 5 botones; si hay más, 4 + "Más" (hoja `#nav-mas`). Nombres cortos en el celular (`CORTOS` en app.js).
 - **Botones:** un solo botón negro por pantalla; los de las tablas (Pagar, Cobrar, Registrar pago) van con contorno y los secundarios del
   encabezado sin borde.
+- **Más visual, menos texto (15/12/2026, Andrés: "modernizarlo, más visual que palabras"):** íconos Tabler (MIT) guardados en
+  `js/iconos.js` (`ico(nombre)`; solo los que se usan; para agregar uno, copiar su `<path>` de @tabler/icons). `js/visual.js` (`iniciarVisual`
+  en app.js sobre `#view`): toda tarjeta de cifra (`.kpi`, `.rt-c`, `.ry-cifra`, `.vc-cifra`, `.pz-m`, `.pz-neto`) recibe sola un ícono según su
+  etiqueta, color según el dinero (verde entra, rojo sale, ámbar pendiente, rojo fuerte vencido; lo esperado/total sin color) y la cifra corta
+  (`fmtK`: $1.17 M, $459 mil; la exacta en `title`). `data-v="no"` en una tarjeta la deja como está. Categorías de gasto con ícono (`catIco`).
+  Resumen: utilidad con barras de 6 meses, Entró/Salió/Por pagar con ícono y color, "De dónde vino el ingreso" en mosaicos con barra,
+  movimientos como lista tipo app (círculo con ícono, nombre, fecha · centro, +monto verde). Tarjetas de cobranza (cobro-mes.js) con anillo de avance.
 
 ## Pendiente / ideas acordadas
 - **Conciliación bancaria** (Andrés la quiere): subir estados de cuenta de 3 cuentas; comparar cada movimiento con

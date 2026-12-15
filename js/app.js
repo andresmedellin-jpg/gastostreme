@@ -1,4 +1,5 @@
 import { MODULOS_ACTIVOS as MODULOS, MARCA, CLIENTE, MUNDOS, GRUPOS } from './config.js';
+import { iniciarVisual } from './visual.js';
 import { sb, db, estado, esc, toast, abrirModal, cerrarModal, tieneRol, misRoles } from './lib.js';
 
 const vistas = {
@@ -304,6 +305,7 @@ async function avisoProspectos() {
 }
 setInterval(() => { if (estado.miembro) avisoProspectos(); }, 5 * 60e3);
 
+iniciarVisual(document.getElementById('view'));
 window.addEventListener('hashchange', navegar);
 document.addEventListener('click', (e) => { const h = $('nav-mas'); if (h && !h.hidden && !e.target.closest('#nav-mas')) h.hidden = true; });
 

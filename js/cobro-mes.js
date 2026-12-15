@@ -1,6 +1,17 @@
 // Tarjetas "cuánto llevo cobrado este mes" de mantenimiento y luz de un edificio (25/11/2026, petición de Andrés).
 // Las usan Cobranza → Pagos del mes (para cambiar entre mantenimiento y luz) y el Resumen (acceso directo a Elysium).
 import { fmt, esc } from './lib.js';
+import { ico } from './iconos.js';
+import { fmtK } from './visual.js';
+
+// Anillo de avance (15/12/2026: más visual, menos texto)
+const anillo = (pct, color) => { const r = 30, c = 2 * Math.PI * r, v = Math.max(0, Math.min(100, pct));
+  return `<svg class="cbm-anillo" viewBox="0 0 76 76" width="76" height="76" role="img" aria-label="${v}% cobrado">
+    <circle cx="38" cy="38" r="${r}" fill="none" stroke="#EFEDE7" stroke-width="8"/>
+    <circle cx="38" cy="38" r="${r}" fill="none" stroke="${color}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${(c * v / 100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 38 38)"/>
+    <text x="38" y="43" text-anchor="middle" font-size="16" font-weight="600" fill="#101216">${v}%</text></svg>`; };
+const ICO = { mantenimiento: 'tool', luz: 'bolt' };
+const COLOR = { mantenimiento: '#8B1A1A', luz: '#C9A227' };
 
 // Cifras de un concepto en un mes. filas: [{ cuota (número), exento (bool), pagado (número del mes) }]
 // Igual que la cobranza: una unidad está pagada en el mes si tiene al menos un pago.
@@ -25,24 +36,25 @@ export function tarjetasCobro({ conceptos, periodo, activo = '', destino }) {
     const c = conceptos[k], d = destino(k);
     const tag = d.href ? 'a' : 'button';
     const attr = d.href ? `href="${esc(d.href)}"` : `type="button" data-conc="${k}"`;
-    return `<${tag} class="cbm-c ${k === activo ? 'activo' : ''}" ${attr} aria-pressed="${k === activo}">
-      <span class="cbm-eti">${TITULO[k]} · ${esc(periodo)}</span>
-      <strong>${fmt(c.cobrado)}</strong>
-      <span class="cbm-de">cobrado de ${fmt(c.esperado)}</span>
-      <div class="ry-pista"><span style="width:${c.pct}%"></span></div>
-      <small><b>${c.pagaron}</b> de ${c.n} unidades pagaron${c.faltan ? ` · por cobrar <b class="neg">${fmt(c.pendiente)}</b>` : ' · todas pagaron'}</small>
-      <span class="cbm-ver">${k === activo ? 'Viendo la lista' : 'Ver lista →'}</span>
+    return `<${tag} class="cbm-c cbm-v ${k === activo ? 'activo' : ''}" ${attr} aria-pressed="${k === activo}">
+      ${anillo(c.pct, COLOR[k] || '#101216')}
+      <span class="cbm-datos">
+        <span class="cbm-eti">${ico(ICO[k] || 'coins', 15)}${TITULO[k]} · ${esc(periodo)}</span>
+        <strong title="${fmt(c.cobrado)} de ${fmt(c.esperado)}">${fmtK(c.cobrado)} <small>de ${fmtK(c.esperado)}</small></strong>
+        <small>${ico('circle-check', 14)} <b>${c.pagaron}</b>/${c.n}${c.faltan ? ` · ${ico('hourglass', 14)} <b class="neg">${fmtK(c.pendiente)}</b>` : ''}</small>
+      </span>
     </${tag}>`;
   };
   const pctT = tot.esperado ? Math.min(100, Math.round(tot.cobrado / tot.esperado * 100)) : 0;
   return `<div class="cbm ${ks.length > 1 ? '' : 'uno'}">
     ${ks.map(tarjeta).join('')}
-    ${ks.length > 1 ? `<div class="cbm-c cbm-total">
-      <span class="cbm-eti">Total del mes</span>
-      <strong>${fmt(tot.cobrado)}</strong>
-      <span class="cbm-de">cobrado de ${fmt(tot.esperado)}</span>
-      <div class="ry-pista"><span style="width:${pctT}%"></span></div>
-      <small>Por cobrar <b class="${tot.pendiente ? 'neg' : ''}">${fmt(tot.pendiente)}</b></small>
+    ${ks.length > 1 ? `<div class="cbm-c cbm-v cbm-total">
+      ${anillo(pctT, '#101216')}
+      <span class="cbm-datos">
+        <span class="cbm-eti">${ico('coins', 15)}Total del mes</span>
+        <strong title="${fmt(tot.cobrado)} de ${fmt(tot.esperado)}">${fmtK(tot.cobrado)} <small>de ${fmtK(tot.esperado)}</small></strong>
+        <small>${ico('hourglass', 14)} <b class="${tot.pendiente ? 'neg' : ''}">${fmtK(tot.pendiente)}</b> por cobrar</small>
+      </span>
     </div>` : ''}
   </div>`;
 }

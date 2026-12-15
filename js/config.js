@@ -1,3 +1,4 @@
+import { ico, hayIcono } from './iconos.js';
 // Configuración pública. La llave "publishable" está hecha para ir en el navegador:
 // lo que protege los datos son los permisos por usuario (RLS) en la base, no esta llave.
 // Unaria: cada cliente entra por su carpeta (app.medco.mx/<cliente>/), que carga clientes/<cliente>.js y define
@@ -160,7 +161,14 @@ export const CATEGORIAS = MARCA.categorias || {
 const COLOR_CAT = { 'Construcción':'#8B1A1A','Nómina':'#23408E','Seguro social e ISN':'#4F6BB8','Gasolina':'#A15C07','Vehículos':'#C27C2C',
   'Mantenimiento':'#0F7A4F','Limpieza':'#3E9C78','Seguridad':'#2A2E36','Luz':'#C9A227','Agua':'#2C7DB8','Gas':'#C2410C',
   'Teléfono e internet':'#6B5BA8','Administración':'#5B6170','Impuestos':'#7A2E4C','Intereses y comisiones':'#4D525B','Retiro socios':'#9A6B3F','Otros':'#A8ACB3' };
-export const catIco = (k) => `<i class="cat-dot" style="--c:${COLOR_CAT[k] || '#A8ACB3'}" aria-hidden="true"></i>`;
+// Ícono de cada categoría (15/12/2026: más visual); si no tiene ícono, el punto de color de antes
+const ICONO_CAT = { 'Construcción':'hammer','Nómina':'users','Seguro social e ISN':'id-badge','Gasolina':'gas-station','Vehículos':'car',
+  'Mantenimiento':'tool','Limpieza':'spray','Seguridad':'shield-lock','Luz':'bolt','Agua':'droplet','Gas':'flame',
+  'Teléfono e internet':'wifi','Administración':'briefcase','Impuestos':'receipt-tax','Intereses y comisiones':'percentage',
+  'Retiro socios':'wallet','Otros':'tag' };
+export const catIco = (k) => ICONO_CAT[k] && hayIcono(ICONO_CAT[k])
+  ? `<i class="cat-ico" style="--c:${COLOR_CAT[k] || '#A8ACB3'}">${ico(ICONO_CAT[k], 13)}</i>`
+  : `<i class="cat-dot" style="--c:${COLOR_CAT[k] || '#A8ACB3'}" aria-hidden="true"></i>`;
 // Qué va en cada una (se muestra al capturar, para que todos usen la misma)
 export const CATEGORIA_AYUDA = MARCA.ayuda || {
   'Construcción': 'Material y servicios de obra: acero, concreto, ferretería, grúas, renta de maquinaria',

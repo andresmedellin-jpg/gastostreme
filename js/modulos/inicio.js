@@ -7,18 +7,20 @@ import { abrirVentanaRecibo } from '../recibo.js';
 import { reciboIngreso, reciboDeAbono } from '../recibo-ingreso.js';
 import { cifrasMes, tarjetasCobro } from '../cobro-mes.js';
 import { adeudoRenta } from '../adeudos-renta.js';
+import { ico } from '../iconos.js';
+import { fmtK } from '../visual.js';
 
 // Cifras grandes del Resumen sin centavos (se leen más rápido); en tablas y recibos siguen los centavos
 const fmt0 = (n) => (Number(n) < 0 ? '-' : '') + '$' + Math.abs(Math.round(Number(n) || 0)).toLocaleString('es-MX');
 
 const PRIVADOS = [];   // Casa y Socios sí son gasto de la empresa (todo sale de la empresa); Victoria no los ve por la base
 const FUENTES = {
-  renta:         { t: 'Rentas',          c: '#101216' },
-  mantenimiento: { t: 'Mantenimiento',   c: '#6B7079' },
-  luz:           { t: 'Luz cobrada',     c: '#C9A227' },
-  construccion:  { t: MARCA.titulos.obras || 'Obras y construcción', c: '#23408E' },
-  venta:         { t: 'Ventas',          c: '#0F7A4F' },
-  manual:        { t: 'Otros ingresos',  c: '#B5B9C0' },
+  renta:         { t: 'Rentas',          c: '#101216', i: 'key' },
+  mantenimiento: { t: 'Mantenimiento',   c: '#6B7079', i: 'tool' },
+  luz:           { t: 'Luz cobrada',     c: '#C9A227', i: 'bolt' },
+  construccion:  { t: MARCA.titulos.obras || 'Obras y construcción', c: '#23408E', i: 'crane' },
+  venta:         { t: 'Ventas',          c: '#0F7A4F', i: 'circle-check' },
+  manual:        { t: 'Otros ingresos',  c: '#8A8F98', i: 'coins' },
 };
 const COLOR_EMPRESA = (e, i) => (/treme/i.test(e?.nombre || '') ? '#8B1A1A' : /medco/i.test(e?.nombre || '') ? '#23408E' : e?.color || ['#8B1A1A', '#23408E', '#0F7A4F'][i % 3]);
 // Los ingresos capturados a mano se agrupan por su categoría
@@ -156,7 +158,7 @@ async function cargarPendientes() {
   const consultas = [];
   if (tieneRol(['administracion', 'operacion'])) consultas.push((async () => {
     const { data } = await db().from('gastos').select('monto, fecha_vencimiento').eq('estado', 'por_pagar').not('fecha_vencimiento', 'is', null).lt('fecha_vencimiento', hoy);
-    if (data?.length) items.push({ orden: 1, tono: 'neg', n: data.length, txt: `factura${data.length === 1 ? '' : 's'} vencida${data.length === 1 ? '' : 's'} por pagar`,
+    if (data?.length) items.push({ orden: 1, i: 'alert-triangle', tono: 'neg', n: data.length, txt: `factura${data.length === 1 ? '' : 's'} vencida${data.length === 1 ? '' : 's'} por pagar`,
       monto: data.reduce((t, r) => t + Number(r.monto), 0), href: '#/gastos' });
   })());
   if (tieneRol(['administracion', 'cobranza'])) consultas.push((async () => {
@@ -169,7 +171,7 @@ async function cargarPendientes() {
     if (c.error || p.error) return;
     const deben = (c.data || []).filter((r) => (r.moneda || 'MXN') !== 'USD')
       .map((r) => adeudoRenta(r, p.data || [], (a.data || []).find((x) => x.contrato_id === r.id))).filter((x) => x.total > 0);
-    if (deben.length) items.push({ orden: 2, tono: 'aviso', n: deben.length, txt: `renta${deben.length === 1 ? '' : 's'} atrasada${deben.length === 1 ? '' : 's'}`,
+    if (deben.length) items.push({ orden: 2, i: 'key', tono: 'aviso', n: deben.length, txt: `renta${deben.length === 1 ? '' : 's'} atrasada${deben.length === 1 ? '' : 's'}`,
       monto: deben.reduce((t, x) => t + x.total, 0), href: '#/rentas' });
   })());
   if (padronEly) {
@@ -179,20 +181,20 @@ async function cargarPendientes() {
     const conCuota = new Set(padronEly.cuotas.filter((q) => q.concepto === 'mantenimiento' && q.activo && Number(q.monto) > 0).map((q) => q.unidad_id));
     const pagaron = new Set(pagosCuota.filter((x) => x.concepto === 'mantenimiento' && String(x.periodo).slice(0, 10) === per).map((x) => x.unidad_id));
     const faltan = [...conCuota].filter((u) => !pagaron.has(u)).length;
-    if (faltan) items.push({ orden: 3, tono: 'aviso', n: faltan, txt: `unidad${faltan === 1 ? '' : 'es'} de ${CONDOMINIO} sin pagar el mantenimiento de ${MESES[ant.getMonth()].toLowerCase()}`,
+    if (faltan) items.push({ orden: 3, i: 'building', tono: 'aviso', n: faltan, txt: `unidad${faltan === 1 ? '' : 'es'} de ${CONDOMINIO} sin pagar el mantenimiento de ${MESES[ant.getMonth()].toLowerCase()}`,
       href: `#/treme/cobranza?vista=mes&concepto=mantenimiento&mes=${ant.getMonth()}&anio=${ant.getFullYear()}` });
   }
   if (tieneRol(['administracion']) && document.querySelector('#nav a[data-mod="prospectos"], #nav a[data-mods*="prospectos"]')) consultas.push((async () => {
     const { count } = await db().from('prospectos').select('id', { count: 'exact', head: true })
       .eq('estado', 'nuevo').is('primera_respuesta', null).lt('creado_en', new Date(Date.now() - 3600e3).toISOString());
-    if (count) items.push({ orden: 4, tono: 'neg', n: count, txt: `prospecto${count === 1 ? '' : 's'} sin contestar`, href: '#/prospectos' });
+    if (count) items.push({ orden: 4, i: 'filter', tono: 'neg', n: count, txt: `prospecto${count === 1 ? '' : 's'} sin contestar`, href: '#/prospectos' });
   })());
   await Promise.allSettled(consultas);
   if (!raiz.contains(caja)) return;
   items.sort((a, b) => a.orden - b.orden);
   caja.hidden = !items.length;
   caja.innerHTML = items.length ? `<span class="ex-pend-tit">Necesita tu atención</span>${items.map((x) =>
-    `<a class="ex-pend-item ${x.tono}" href="${x.href}"><b>${x.n}</b> ${esc(x.txt)}${x.monto ? ` <span>${fmt0(x.monto)}</span>` : ''}</a>`).join('')}` : '';
+    `<a class="ex-pend-item ${x.tono}" href="${x.href}">${ico(x.i, 15)}<b>${x.n}</b> ${esc(x.txt)}${x.monto ? ` <span>${fmtK(x.monto)}</span>` : ''}</a>`).join('')}` : '';
 }
 
 // Cuotas de mantenimiento y luz de las unidades activas de Elysium (solo dueños y administración ven estas cifras)
@@ -251,7 +253,7 @@ function pintar() {
   const tIng = act.ing, tGas = act.gas, util = act.util;
   const margen = tIng ? Math.round(util / tIng * 100) : 0;
   const pp = porPagar.filter(deEmpresa), tPP = suma(pp);
-  const nomMes = MESES[st.mes].toLowerCase(), nomAnt = (enCurso ? `el 1 al ${hoy.getDate()} de ` : '') + MESES[ant.m].toLowerCase();
+  const nomMes = MESES[st.mes].toLowerCase(), nomAnt = MESES[ant.m].slice(0, 3).toLowerCase() + (enCurso ? ` (1–${hoy.getDate()})` : '');
 
   const porFuente = Object.keys(FUENTES).map((k) => [k, suma(ing.filter((r) => r.fuente === k))]).filter(([, v]) => v).sort((a, b) => b[1] - a[1]);
   const porCentro = {};
@@ -270,17 +272,18 @@ function pintar() {
     <section class="ex-hero">
       <div class="ex-util">
         <span class="ex-eti">Utilidad neta · ${esc(nomMes)} ${st.anio}</span>
-        <strong class="ex-grande">${fmt0(util)}</strong>
+        <strong class="ex-grande" title="${fmt(util)}">${fmt0(util)}</strong>
         <div class="ex-util-pie">
           <span>${tIng ? `Margen <b>${margen}%</b>` : 'Ingresos − egresos'}</span>
           ${delta(util, ant.util, nomAnt)}
         </div>
-        ${chispa(tendencia.map((t) => t.util), '#FFFFFF')}
+        <div class="ex-barras6" aria-hidden="true">${(() => { const mx = Math.max(1, ...tendencia.map((t) => Math.abs(t.util)));
+          return tendencia.map((t, i) => `<span class="${i === tendencia.length - 1 ? 'hoy' : ''} ${t.util < 0 ? 'neg' : ''}" style="height:${Math.max(6, Math.abs(t.util) / mx * 100)}%" title="${CORTO[t.m]}: ${fmt0(t.util)}"><em>${CORTO[t.m]}</em></span>`).join(''); })()}</div>
       </div>
       <div class="ex-mini">
-        ${kpi('Ingresos', tIng, ant.ing, nomAnt, `${ing.length} cobros y registros`, tendencia.map((t) => t.ing), '#0F7A4F')}
-        ${kpi('Egresos', tGas, ant.gas, nomAnt, `${gas.length} gastos pagados`, tendencia.map((t) => t.gas), '#8B1A1A', true)}
-        <div class="ex-kpi ex-ancho"><span class="ex-eti">Por pagar a proveedores</span><strong>${fmt0(tPP)}</strong>
+        ${kpi('Entró', tIng, ant.ing, nomAnt, `${ing.length} cobros`, tendencia.map((t) => t.ing), '#0F7A4F')}
+        ${kpi('Salió', tGas, ant.gas, nomAnt, `${gas.length} gastos`, tendencia.map((t) => t.gas), '#8B1A1A', true)}
+        <div class="ex-kpi ex-ancho ${tPP ? 'pend' : ''}"><span class="ex-eti"><i class="ex-ico">${ico('receipt', 15)}</i>Por pagar a proveedores</span><strong title="${fmt(tPP)}">${fmtK(tPP)}</strong>
           <small>${pp.length ? `${pp.length} pedido${pp.length !== 1 ? 's' : ''} pendiente${pp.length !== 1 ? 's' : ''}; cuenta${pp.length !== 1 ? 'n' : ''} al pagarse` : 'Sin pedidos pendientes'}</small>
           ${tPP ? `<a class="ex-liga" href="#/gastos">Ver en Gastos →</a>` : ''}</div>
       </div>
@@ -306,14 +309,17 @@ function pintar() {
     }).join('')}</section>` : ''}
 
     <div class="grid-2">
-      <section class="panel"><div class="panel-head"><div><h3>De dónde vino el ingreso</h3><span class="ex-sub">${fmt(tIng)} cobrados en ${esc(nomMes)}</span></div></div>
-        ${porFuente.length ? `<div class="ex-pila" role="img" aria-label="Composición de los ingresos">${porFuente.map(([k, v]) => `<span style="flex:${v};background:${FUENTES[k].c}" title="${FUENTES[k].t}: ${fmt(v)}"></span>`).join('')}</div>
-          <ul class="ex-lista">${porFuente.map(([k, v]) => `<li class="clic ${st.fuente === k ? 'activa' : ''}" data-fuente="${k}" tabindex="0" role="button" title="Filtrar los movimientos">
-            <span><i style="background:${FUENTES[k].c}"></i>${FUENTES[k].t}${notaFuente(k, v) ? `<small class="ex-nota">${notaFuente(k, v)}</small>` : ''}</span><em></em><b>${fmt(v)}</b></li>`).join('')}</ul>`
+      <section class="panel"><div class="panel-head"><div><h3>De dónde vino el ingreso</h3><span class="ex-sub">${fmtK(tIng)} en ${esc(nomMes)}</span></div></div>
+        ${porFuente.length ? `<div class="ex-mosaico">${porFuente.map(([k, v]) => { const pct = Math.round(v / (tIng || 1) * 100);
+            return `<button type="button" class="ex-tile ${st.fuente === k ? 'activa' : ''}" data-fuente="${k}" title="${FUENTES[k].t}: ${fmt(v)}${notaFuente(k, v) ? ' · ' + notaFuente(k, v) : ''}" style="--c:${FUENTES[k].c}">
+              <span class="ex-tile-cab"><i class="ex-ico">${ico(FUENTES[k].i, 15)}</i>${FUENTES[k].t}</span>
+              <strong>${fmtK(v)}</strong>
+              <span class="ex-tile-pista"><span style="width:${Math.max(3, pct)}%"></span></span>
+              <small>${pct}% del ingreso</small></button>`; }).join('')}</div>`
           : '<div class="vacio">Sin ingresos registrados en el periodo.</div>'}
       </section>
-      <section class="panel"><div class="panel-head"><div><h3>En qué centro se gastó</h3><span class="ex-sub">${fmt(tGas)} gastados en ${esc(nomMes)}</span></div></div>
-        ${centros.length ? `<ul class="ex-lista ex-barras">${centros.map(([n, v]) => `<li><span>${esc(n)}</span><em></em><b>${fmt(v)}</b>
+      <section class="panel"><div class="panel-head"><div><h3>En qué centro se gastó</h3><span class="ex-sub">${fmtK(tGas)} en ${esc(nomMes)}</span></div></div>
+        ${centros.length ? `<ul class="ex-lista ex-barras">${centros.map(([n, v]) => `<li><span>${esc(n)}</span><em></em><b title="${fmt(v)}">${fmtK(v)}</b>
           <span class="ex-pista"><span style="width:${Math.max(2, v / maxC * 100)}%"></span></span></li>`).join('')}</ul>`
           : '<div class="vacio">Sin egresos registrados en el periodo.</div>'}
       </section>
@@ -328,18 +334,12 @@ function pintar() {
           <input type="search" id="i-q" placeholder="Buscar concepto o centro" value="${esc(st.q)}" aria-label="Buscar ingreso">
         </div>
       </div>
-      <div class="tabla-wrap"><table class="tabla">
-        <thead><tr><th>Fecha</th><th>Empresa</th><th>Concepto</th><th>Fuente</th><th>Forma</th><th class="num">Monto</th><th></th></tr></thead>
-        <tbody>${visibles.length ? visibles.map((r) => `<tr>
-          <td data-l="Fecha" class="nowrap">${fmtFecha(r.fecha)}</td>
-          <td data-l="Empresa">${esc(nombreEmpresa(r.empresa_id))}${r.centro ? `<small class="sub">${esc(r.centro)}</small>` : ''}</td>
-          <td data-l="Concepto">${esc(r.concepto)}</td>
-          <td data-l="Fuente"><span class="ex-fuente"><i style="background:${FUENTES[r.fuente].c}"></i>${FUENTES[r.fuente].t}</span></td>
-          <td data-l="Forma">${esc(r.forma || '—')}</td>
-          <td data-l="Monto" class="num fuerte">${fmt(r.monto)}</td>
-          <td class="acciones">${r.recibo && esAdmin() ? `<button class="btn btn-ghost btn-sm" data-recibo="${r.id}" title="Recibo en PDF">Recibo</button>` : ''}${r.corregir && esAdmin() ? `<button class="btn btn-ghost btn-sm" data-corregir="${r.id}" title="Corregir monto, fecha o forma">Corregir</button>` : ''}${r.editable && esAdmin() ? `<button class="icon-btn peligro" data-borrar="${r.id}" aria-label="Eliminar ingreso" title="Eliminar">${X}</button>` : ''}</td>
-        </tr>`).join('') : '<tr><td colspan="7" class="vacio">Sin movimientos para este filtro.</td></tr>'}</tbody>
-      </table></div>
+      <ul class="ex-movs">${visibles.length ? visibles.map((r) => `<li>
+          <span class="ex-mov-ico" style="--c:${FUENTES[r.fuente].c}" title="${FUENTES[r.fuente].t}">${ico(FUENTES[r.fuente].i, 17)}</span>
+          <span class="ex-mov-txt"><b>${esc(r.concepto)}</b><small>${fmtFecha(r.fecha)} · ${esc(r.centro || nombreEmpresa(r.empresa_id))}${r.forma ? ` · ${esc(r.forma)}` : ''}</small></span>
+          <span class="ex-mov-monto">+${fmt(r.monto)}</span>
+          <span class="acciones">${r.recibo && esAdmin() ? `<button class="btn btn-ghost btn-sm" data-recibo="${r.id}" title="Recibo en PDF">Recibo</button>` : ''}${r.corregir && esAdmin() ? `<button class="btn btn-ghost btn-sm" data-corregir="${r.id}" title="Corregir monto, fecha o forma">Corregir</button>` : ''}${r.editable && esAdmin() ? `<button class="icon-btn peligro" data-borrar="${r.id}" aria-label="Eliminar ingreso" title="Eliminar">${X}</button>` : ''}</span>
+        </li>`).join('') : '<li class="vacio">Sin movimientos para este filtro.</li>'}</ul>
       ${filas.length > 8 ? `<div class="ex-mas"><button type="button" class="btn btn-ghost btn-sm" id="i-todos">${st.todos ? 'Mostrar solo los más recientes' : `Ver los ${Math.min(filas.length, 400)} movimientos`}</button></div>` : ''}
     </section>`;
 
@@ -379,7 +379,8 @@ function delta(v, prev, nomAnt, inverso) {
   return `<span class="ex-delta ${p === 0 ? '' : bueno ? 'sube' : 'baja'}">${p > 0 ? '▲' : p < 0 ? '▼' : '='} ${txt} <span>vs. ${esc(nomAnt)}</span></span>`;
 }
 function kpi(t, v, prev, nomAnt, sub, serie, color, inverso) {
-  return `<div class="ex-kpi"><span class="ex-eti">${t}</span><strong>${fmt0(v)}</strong>${delta(v, prev, nomAnt, inverso)}<small>${sub}</small>${chispa(serie, color)}</div>`;
+  const icono = inverso ? 'arrow-up-right' : 'arrow-down-left';
+  return `<div class="ex-kpi ${inverso ? 'sale' : 'entra'}"><span class="ex-eti"><i class="ex-ico">${ico(icono, 15)}</i>${t}</span><strong title="${fmt(v)}">${fmtK(v)}</strong>${delta(v, prev, nomAnt, inverso)}<small>${sub}</small>${chispa(serie, color)}</div>`;
 }
 // Línea pequeña de seis puntos
 function chispa(serie, color) {
@@ -435,14 +436,41 @@ function estilos() {
   .ex-util .ex-chispa { margin-top:auto; height:54px; opacity:.9; }
   .ex-mini { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
   .ex-mini .ex-ancho { grid-column:1 / -1; }
+  .ex-ico { display:inline-grid; place-items:center; width:26px; height:26px; border-radius:8px; background:#F1F0EC; color:var(--text-2); font-style:normal; flex:none; margin-right:8px; vertical-align:middle; }
+  .ex-kpi .ex-eti { display:flex; align-items:center; }
+  .ex-kpi.entra strong { color:#0F7A4F; } .ex-kpi.entra .ex-ico { background:#E3F3EB; color:#0F7A4F; }
+  .ex-kpi.sale strong { color:#9E2A2A; } .ex-kpi.sale .ex-ico { background:#F8E9E9; color:#9E2A2A; }
+  .ex-kpi.pend strong { color:#8A6110; } .ex-kpi.pend .ex-ico { background:#FBF1DC; color:#8A6110; }
+  .ex-barras6 { margin-top:auto; display:flex; align-items:flex-end; gap:7px; height:74px; padding-bottom:16px; }
+  .ex-barras6 span { position:relative; flex:1; background:rgba(255,255,255,.16); border-radius:5px; }
+  .ex-barras6 span.hoy { background:#B83232; } .ex-barras6 span.neg { background:rgba(252,165,165,.35); }
+  .ex-barras6 em { position:absolute; left:0; right:0; bottom:-16px; text-align:center; font-style:normal; font-size:10px; letter-spacing:.06em; color:rgba(255,255,255,.45); }
+  .ex-mosaico { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; }
+  .ex-tile { text-align:left; display:flex; flex-direction:column; gap:6px; padding:12px 14px; border:1px solid var(--border); border-radius:12px; background:#fff; cursor:pointer; font:inherit; color:var(--text); }
+  .ex-tile:hover { border-color:var(--border-2); } .ex-tile.activa { border-color:var(--c); box-shadow:0 0 0 1px var(--c) inset; }
+  .ex-tile-cab { display:flex; align-items:center; font-size:12.5px; color:var(--text-2); }
+  .ex-tile .ex-ico { color:var(--c); background:color-mix(in srgb, var(--c) 12%, #fff); }
+  .ex-tile strong { font-size:21px; font-weight:600; letter-spacing:-.02em; font-feature-settings:"tnum"; }
+  .ex-tile-pista { height:5px; border-radius:3px; background:#EFEDE7; overflow:hidden; } .ex-tile-pista span { display:block; height:100%; background:var(--c); border-radius:3px; }
+  .ex-tile small { font-size:11.5px; color:var(--text-3); }
+  .ex-movs { list-style:none; margin:0; padding:0; display:grid; }
+  .ex-movs li { display:flex; align-items:center; gap:12px; padding:10px 2px; border-top:1px solid #EFEDE7; }
+  .ex-movs li:first-child { border-top:0; }
+  .ex-mov-ico { display:grid; place-items:center; width:38px; height:38px; border-radius:50%; flex:none; color:var(--c); background:color-mix(in srgb, var(--c) 11%, #fff); }
+  .ex-mov-txt { flex:1; min-width:0; display:flex; flex-direction:column; }
+  .ex-mov-txt b { font-weight:500; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .ex-mov-txt small { font-size:12px; color:var(--text-3); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .ex-mov-monto { font-weight:600; color:#0F7A4F; font-feature-settings:"tnum"; white-space:nowrap; }
+  .ex-movs .acciones { display:flex; gap:4px; flex:none; }
+  @media (max-width:640px) { .ex-movs li { flex-wrap:wrap; } .ex-movs .acciones { width:100%; justify-content:flex-end; } .ex-mosaico { grid-template-columns:repeat(2,minmax(0,1fr)); } }
   .ex-pend { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 14px; }
   .ex-pend-tit { font-size:10.5px; font-weight:600; letter-spacing:.12em; text-transform:uppercase; color:var(--text-3); margin-right:4px; }
-  .ex-pend-item { display:inline-flex; align-items:baseline; gap:6px; padding:8px 12px; border-radius:10px; border:1px solid var(--border); background:var(--surface);
+  .ex-pend-item { display:inline-flex; align-items:center; border-radius:999px !important; gap:6px; padding:8px 12px; border-radius:10px; border:1px solid var(--border); background:var(--surface);
     color:var(--text); text-decoration:none; font-size:13.5px; box-shadow:var(--shadow); }
   .ex-pend-item b { font-variant-numeric:tabular-nums; }
   .ex-pend-item span { color:var(--text-3); font-size:12.5px; font-variant-numeric:tabular-nums; }
-  .ex-pend-item.neg { border-color:#E9C3C3; background:#FDF6F6; } .ex-pend-item.neg b { color:#A42323; }
-  .ex-pend-item.aviso { border-color:#ECD9A8; background:#FFFBF0; } .ex-pend-item.aviso b { color:#8A6110; }
+  .ex-pend-item.neg { border-color:#E9C3C3; background:#FDF6F6; } .ex-pend-item.neg b, .ex-pend-item.neg .ico { color:#A42323; }
+  .ex-pend-item.aviso { border-color:#ECD9A8; background:#FFFBF0; } .ex-pend-item.aviso b, .ex-pend-item.aviso .ico { color:#8A6110; }
   .ex-pend-item:hover { border-color:var(--border-2); }
   .ex-kpi { background:var(--surface); border:1px solid var(--border); border-radius:14px; box-shadow:var(--shadow); padding:16px 18px 12px; display:flex; flex-direction:column; gap:4px; min-width:0; }
   .ex-kpi strong { font-size:24px; font-weight:600; letter-spacing:-.03em; font-feature-settings:"tnum"; }
