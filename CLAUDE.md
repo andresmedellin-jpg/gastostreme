@@ -14,6 +14,9 @@ que hagas todo tú (GitHub, Supabase) y le digas el resultado. Lee también `REA
 - **Sin compilación:** `index.html` + módulos ES en `js/` (`app.js`, `lib.js`, `config.js`, `modulos/*.js`) y `css/app.css`.
 
 ## Reglas al cambiar código
+- **Sin servidores externos para arrancar (17/12/2026, Andrés: "con 5G se queda en blanco"):** la librería de Supabase
+  (2.45.4) vive en `js/vendor/supabase.min.js` (antes cdn.jsdelivr.net, que con datos del celular a veces no carga y app.js truena
+  sin `window.supabase`). Si a los 12 s no aparece ni el acceso ni la app, `index.html` muestra "No se pudo conectar" con Reintentar.
 1. Antes de cada commit que toque `js/` o `css/`: `python3 publicar.py` (sube la versión del importmap para que
    todos vean el cambio al recargar). Un módulo nuevo se agrega al importmap de `index.html`, a `MODULOS`
    en `js/config.js` (con `grupo` e `icono`) y a `vistas` en `js/app.js`.
