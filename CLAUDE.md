@@ -358,7 +358,7 @@ que hagas todo tú (GitHub, Supabase) y le digas el resultado. Lee también `REA
   si hay un centro elegido); al tocarlo se abre (`rayasAbiertas`). Si se busca o se filtra Nómina se ven sueltos. Las gráficas por
   categoría y por centro van plegadas en "Ver análisis del mes" (se recuerda en `localStorage g:analisis`). Centros: una fila por empresa
   que se desliza de lado ("Todo el grupo" al inicio de la primera).
-- **Resumen:** franja "Necesita tu atención" arriba (`cargarPendientes`, solo lo que sí hay, cada uno con liga): facturas vencidas por pagar,
+- **Resumen:** (18/12/2026: Andrés pidió QUITAR la franja "Necesita tu atención"; `cargarPendientes` ya no se llama) franja "Necesita tu atención" arriba (`cargarPendientes`, solo lo que sí hay, cada uno con liga): facturas vencidas por pagar,
   rentas atrasadas (misma regla de `adeudos-renta.js`), unidades de Elysium sin pagar el mantenimiento del mes pasado, prospectos sin
   contestar. Se quitó "Promedio 6 meses"; "Por pagar" va a lo ancho. Cifras grandes sin centavos (`fmt0`); tablas y recibos con centavos.
 - **Celular:** barra de abajo con máximo 5 botones; si hay más, 4 + "Más" (hoja `#nav-mas`). Nombres cortos en el celular (`CORTOS` en app.js).

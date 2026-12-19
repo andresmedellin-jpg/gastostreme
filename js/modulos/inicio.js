@@ -59,7 +59,6 @@ export async function render(view) {
         <select id="i-anio" aria-label="Año">${anios.map((a) => `<option>${a}</option>`).join('')}</select>
       </div>
     </div>
-    <div id="i-pend" class="ex-pend" hidden></div>
     <div id="i-cuerpo"><div class="cargando">Cargando…</div></div>`;
   if (estado.mundo) st.empresa = '';   // la empresa se escoge arriba (Grupo / Treme / MEDCO)
   view.querySelector('#i-mes').value = st.mes;
@@ -147,9 +146,9 @@ async function cargar() {
   const pp = await todo(() => db().from('gastos').select('id, empresa_id, centro_id, monto').eq('estado', 'por_pagar'));
   porPagar = (pp.data || []).filter((r) => !PRIVADOS.includes(centroDe(r.centro_id)?.tipo)).map((r) => ({ ...r, monto: Number(r.monto) }));
   pintar();
-  cargarPendientes();
 }
 
+// "Necesita tu atención" quitado del Resumen el 18/12/2026 a petición de Andrés (ya no se llama).
 // "Necesita tu atención" (15/12/2026): lo que hay que resolver, cada cosa con su liga. Solo aparece lo que sí hay.
 async function cargarPendientes() {
   const caja = raiz.querySelector('#i-pend');
