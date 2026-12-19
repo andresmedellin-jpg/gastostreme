@@ -1106,3 +1106,15 @@ a.cbm-c:hover, button.cbm-c:hover { border-color: #101216; }
 .cat-ico { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; margin-right: 6px; vertical-align: middle; font-style: normal;
   color: var(--c); background: color-mix(in srgb, var(--c) 13%, #fff); flex: none; }
 .tag .cat-ico { width: 18px; height: 18px; border-radius: 5px; margin: 0 5px 0 -3px; }
+
+/* 18/12/2026: en el celular las tarjetas de cobranza de Elysium (anillo + datos) no cabían de dos en dos y ensanchaban
+   la página (iPhone la mostraba alejada con una franja vacía a la derecha). Van una por renglón, con anillo más chico. */
+@media (max-width: 760px) {
+  .cbm, .cbm.uno { grid-template-columns: minmax(0, 1fr); }
+  .cbm-total { grid-column: auto; }
+  .cbm-v .cbm-anillo { width: 60px; height: 60px; }
+  .cbm-datos { flex: 1; }
+  .cbm-datos .cbm-eti { flex-wrap: wrap; }
+}
+/* Red de seguridad: nada ensancha la página de lado en el celular (las tablas anchas se deslizan en su propio marco) */
+html, body { overflow-x: clip; }

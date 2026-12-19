@@ -361,6 +361,9 @@ que hagas todo tú (GitHub, Supabase) y le digas el resultado. Lee también `REA
 - **Resumen:** (18/12/2026: Andrés pidió QUITAR la franja "Necesita tu atención"; `cargarPendientes` ya no se llama) franja "Necesita tu atención" arriba (`cargarPendientes`, solo lo que sí hay, cada uno con liga): facturas vencidas por pagar,
   rentas atrasadas (misma regla de `adeudos-renta.js`), unidades de Elysium sin pagar el mantenimiento del mes pasado, prospectos sin
   contestar. Se quitó "Promedio 6 meses"; "Por pagar" va a lo ancho. Cifras grandes sin centavos (`fmt0`); tablas y recibos con centavos.
+- **Ajustes 18/12/2026:** tarjetas de cobranza de Elysium una por renglón en celular (de dos en dos ensanchaban la página y el iPhone la mostraba
+  alejada con franja vacía); `.ex-movs` con `minmax(0,1fr)`; `html, body { overflow-x: clip }` como red de seguridad. Barras de utilidad con su
+  monto arriba (negativos en rojo claro). En celular el botón dice "＋ Ingreso". El −37% igual en utilidad/entró/salió (18/12) era real, no bug.
 - **Celular:** barra de abajo con máximo 5 botones; si hay más, 4 + "Más" (hoja `#nav-mas`). Nombres cortos en el celular (`CORTOS` en app.js).
 - **Botones:** un solo botón negro por pantalla; los de las tablas (Pagar, Cobrar, Registrar pago) van con contorno y los secundarios del
   encabezado sin borde.
