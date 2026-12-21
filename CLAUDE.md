@@ -250,6 +250,9 @@ que hagas todo tú (GitHub, Supabase) y le digas el resultado. Lee también `REA
 - Administración: **Treme → Torre Elysium → Portal** (módulo `portal.js`): Residentes (Dar acceso, Editar unidades, Nueva contraseña,
   Quitar acceso) y Avisos. Crear cuentas, contraseñas y quitar acceso = función `usuarios` acciones `residente_crear|residente_password|
   residente_activo` (dueño o socio). Correo interno `<usuario>@residentes.medco.mx`; usuario sugerido `elysium<unidad>`.
+- **Vista de administración (0052):** dueño, socio y administración entran al portal con su MISMO usuario de app.medco.mx (si el usuario no es
+  de residente, el portal usa `correo_para_login`). `app.portal_admin_unidades()` lista las unidades de Elysium y `app.portal_ver(unidad, año)`
+  regresa lo mismo que `portal_yo` para la unidad elegida en la franja ámbar "Vista de administración". Solo lectura: sin reportes ni contraseña.
 - Pendiente acordado: pago con tarjeta (Stripe, sin costo fijo; 3.6 % + $3 por pago a cargo de quien cobra). Por ahora a nombre de Treme
   (BBVA) hasta que exista Administración Torre Elysium, A.C.; entonces cuenta de Stripe nueva a nombre de la A.C. Dirección propia
   elysium.medco.mx: requiere registro CNAME en WordPress.com (DNS de medco.mx) y un repositorio aparte para GitHub Pages.

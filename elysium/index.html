@@ -58,6 +58,9 @@
     .barra .nom { font-weight: 700; letter-spacing: .1em; text-transform: uppercase; font-size: 14px; }
     .barra .nom small { display: block; font-weight: 400; letter-spacing: 0; text-transform: none; opacity: .7; font-size: 12px; }
     .barra .esp { flex: 1; }
+    .admin-barra { background: #FBF1E1; border-bottom: 1px solid #EBD9B8; color: var(--ambar); padding: 8px 16px; font-size: 13px; }
+    .admin-barra .barra-in { flex-wrap: wrap; gap: 6px 10px; }
+    .admin-barra select { padding: 6px 8px; border: 1px solid #D6D3CB; border-radius: 8px; background: #fff; max-width: 100%; font-size: 14px; color: var(--tinta); }
     .barra button { background: none; border: 1px solid rgba(255,255,255,.25); color: #fff; border-radius: 8px; padding: 7px 11px; font-size: 13px; cursor: pointer; }
     .tabs { display: flex; gap: 4px; max-width: 980px; margin: 0 auto; padding: 14px 16px 0; }
     .tabs button { border: 0; background: none; padding: 9px 14px; border-radius: 999px; font-weight: 600; color: var(--tinta-2); cursor: pointer; display: inline-flex; gap: 7px; align-items: center; }
@@ -177,7 +180,7 @@
       clearTimeout(tt); tt = setTimeout(() => { el.className = 'toast'; }, error ? 6000 : 3000);
     }
 
-    const st = { vista: 'inicio', anio: null, unidad: null, cat: '' };
+    const st = { vista: 'inicio', anio: null, unidad: null, cat: '', admin: null, verUnidad: null };
     let D = null;
 
     // ---------- acceso ----------
@@ -198,7 +201,12 @@
         const b = document.getElementById('b'), m = document.getElementById('m');
         const u = f.u.value.trim().toLowerCase();
         b.disabled = true; m.textContent = '';
-        const { error } = await sb.auth.signInWithPassword({ email: u.includes('@') ? u : u + DOMINIO, password: f.p.value });
+        let { error } = await sb.auth.signInWithPassword({ email: u.includes('@') ? u : u + DOMINIO, password: f.p.value });
+        // Administración entra con su mismo usuario de app.medco.mx (vista de administración)
+        if (error && !u.includes('@')) {
+          const { data: correo } = await db.rpc('correo_para_login', { p_usuario: u });
+          if (correo) ({ error } = await sb.auth.signInWithPassword({ email: correo, password: f.p.value }));
+        }
         if (error) { b.disabled = false; m.textContent = /banned/i.test(error.message) ? 'Su acceso fue suspendido. Comuníquese con la administración.' : 'Usuario o contraseña incorrectos.'; return; }
         cargar();
       };
@@ -233,14 +241,22 @@
       };
     }
 
-    async function salir() { await sb.auth.signOut(); D = null; pantallaAcceso(); }
+    async function salir() { await sb.auth.signOut(); D = null; st.admin = null; st.verUnidad = null; pantallaAcceso(); }
 
     // ---------- datos ----------
     async function cargar(anio) {
       const { data: s } = await sb.auth.getSession();
       if (!s.session) return pantallaAcceso();
       if (!D) app.innerHTML = '<div class="cargando">Cargando…</div>';
-      const { data, error } = await db.rpc('portal_yo', { p_anio: anio || st.anio || null });
+      let { data, error } = st.admin ? { error: { message: 'Sin acceso' } } : await db.rpc('portal_yo', { p_anio: anio || st.anio || null });
+      if (error && /Sin acceso/i.test(error.message)) {
+        // ¿Es de la administración? Entonces puede ver el portal de cualquier unidad
+        if (!st.admin) { const r = await db.rpc('portal_admin_unidades'); st.admin = r.data && r.data.length ? r.data : null; }
+        if (st.admin) {
+          if (!st.verUnidad || !st.admin.some((x) => x.id === st.verUnidad)) st.verUnidad = st.admin[0].id;
+          ({ data, error } = await db.rpc('portal_ver', { p_unidad: st.verUnidad, p_anio: anio || st.anio || null }));
+        }
+      }
       if (error) {
         if (/Sin acceso/i.test(error.message)) { await sb.auth.signOut(); return pantallaAcceso('Este usuario no tiene acceso al portal. Comuníquese con la administración.'); }
         app.innerHTML = `<div class="acceso"><div class="acceso-caja tarjeta"><p>No se pudo cargar la información.</p><p class="msg">${esc(error.message)}</p>
@@ -274,12 +290,15 @@
       app.innerHTML = `
         <header class="barra"><div class="barra-in">
           <div class="nom">Torre Elysium<small>Portal de residentes</small></div><div class="esp"></div>
-          <button id="b-pw" title="Cambiar contraseña">Contraseña</button><button id="b-salir">Salir</button>
+          ${st.admin ? '' : '<button id="b-pw" title="Cambiar contraseña">Contraseña</button>'}<button id="b-salir">Salir</button>
         </div></header>
+        ${st.admin ? `<div class="admin-barra"><div class="barra-in"><span><b>Vista de administración</b> · así lo ve el residente de</span>
+          <select id="ver-unidad" aria-label="Unidad">${st.admin.map((x) => `<option value="${x.id}" ${x.id === st.verUnidad ? 'selected' : ''}>${esc(nombreU(x))}${x.ocupante ? ' · ' + esc(x.ocupante) : ''}</option>`).join('')}</select></div></div>` : ''}
         <nav class="tabs" aria-label="Secciones">${VISTAS.map(([k, t]) => `<button data-v="${k}" class="${st.vista === k ? 'on' : ''}">${IC[k]}<span>${t === 'Estado de cuenta' && innerWidth <= 720 ? 'Cuenta' : t}</span>${k === 'avisos' && nAvisos ? `<span class="cnt">${nAvisos}</span>` : ''}</button>`).join('')}</nav>
         <main id="v"></main>`;
       document.getElementById('b-salir').onclick = salir;
-      document.getElementById('b-pw').onclick = () => pantallaPassword(false);
+      document.getElementById('b-pw')?.addEventListener('click', () => pantallaPassword(false));
+      document.getElementById('ver-unidad')?.addEventListener('change', async (e) => { st.verUnidad = e.target.value; st.unidad = null; await cargar(); });
       app.querySelectorAll('[data-v]').forEach((b) => { b.onclick = () => { st.vista = b.dataset.v; pintar(); scrollTo(0, 0); }; });
       const v = document.getElementById('v');
       if (!D.unidades.length) { v.innerHTML = '<div class="tarjeta vacio">Su usuario aún no tiene unidades asignadas. Comuníquese con la administración.</div>'; return; }
@@ -421,7 +440,8 @@
       const u = unidadSel();
       v.innerHTML = `
         <div><p class="sec-eti">Reportes</p><h2>Reportar una falla</h2><p class="sub">Su reporte llega directamente al equipo de mantenimiento del edificio.</p></div>
-        <div class="tarjeta"><form class="f" id="f-rep">
+        ${st.admin ? '<div class="tarjeta vacio">En la vista de administración no se envían reportes; aquí solo se ve lo que ha reportado esta unidad.</div>' : ''}
+        <div class="tarjeta ${st.admin ? 'oculto' : ''}"><form class="f" id="f-rep">
           ${D.unidades.length > 1 ? `<label class="c">Unidad<select name="u">${D.unidades.map((x) => `<option value="${x.id}" ${x.id === u.id ? 'selected' : ''}>${esc(nombreU(x))}</option>`).join('')}</select></label>` : ''}
           <div class="c">Tipo de falla<div class="chips">${CATEGORIAS.map((c) => `<button type="button" class="chip ${st.cat === c ? 'on' : ''}" data-c="${c}">${c}</button>`).join('')}</div></div>
           <label class="c">Descripción<textarea name="d" rows="4" maxlength="900" required placeholder="Describa qué ocurre y dónde (por ejemplo: fuga debajo del lavabo del baño)"></textarea></label>
@@ -447,7 +467,7 @@
       };
     }
 
-    sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT' && D) { D = null; pantallaAcceso(); } });
+    sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT' && D) { D = null; st.admin = null; pantallaAcceso(); } });
     cargar();
   </script>
 </body>
