@@ -292,6 +292,15 @@
         if (M.some((m) => m.usuario === body.usuario)) return { data: null, error: { message: 'Ese usuario ya existe' } };
         M.push({ org_id: M[0].org_id, user_id: uid(), nombre: body.nombre, usuario: body.usuario, rol: body.rol, roles: body.roles || [],
           empresas: body.empresas, activo: true, debe_cambiar_password: true, creado_en: new Date().toISOString() });
+      } else if (body.accion === 'residente_crear') {          // portal de residentes
+        const R = T('residentes');
+        if (R.some((r) => r.usuario === body.usuario)) return { data: null, error: { message: 'Ese usuario ya existe' } };
+        const id = uid();
+        R.push({ id, org_id: M[0].org_id, centro_id: body.centro_id, user_id: uid(), nombre: body.nombre, usuario: body.usuario, telefono: body.telefono || null,
+          activo: true, debe_cambiar_password: true, ultimo_acceso: null, creado_en: new Date().toISOString() });
+        (body.unidades || []).forEach((x) => T('residente_unidades').push({ residente_id: id, unidad_id: x.unidad_id, conceptos: x.conceptos, activo: true }));
+      } else if (body.accion === 'residente_activo') {
+        const r = T('residentes').find((x) => x.id === body.id); if (r) r.activo = body.activo;
       } else if (body.accion === 'editar' || body.accion === 'activo') {
         const m = M.find((x) => x.user_id === body.user_id);
         if (m) Object.entries(body).forEach(([k, v]) => { if (!['accion', 'user_id', 'password'].includes(k) && v !== undefined) m[k] = v; });

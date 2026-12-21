@@ -161,7 +161,7 @@ export async function hoy(el, ctx) {
   D.incidencias.forEach((t) => ev.push({ t: t.hora_registro || t.creado_en, ic: 'no', s: '!', txt: `<b>Incidencia:</b> ${esc(t.tarea)}`, sub: [nombre(t.empleado_id), t.categoria].filter(Boolean).map(esc).join(' · ') }));
   D.solicitudes.forEach((s) => {
     if (fl(s.creado_en) === fecha) ev.push({ t: s.creado_en, ic: 'az', s: 'R', txt: `<b>${esc(s.unidad_txt || 'Residente')} reportó:</b> ${esc(s.descripcion)}`,
-      sub: [s.reporta, { qr: 'por el QR del elevador', whatsapp: 'por WhatsApp', caseta: 'en caseta', oficina: 'en oficina' }[s.origen]].filter(Boolean).map(esc).join(' · ') });
+      sub: [s.reporta, { qr: 'por el QR del elevador', portal: 'desde el portal de residentes', whatsapp: 'por WhatsApp', caseta: 'en caseta', oficina: 'en oficina' }[s.origen]].filter(Boolean).map(esc).join(' · ') });
     if (fl(s.resuelto_en) === fecha) ev.push({ t: s.resuelto_en, ic: 'ok', s: '✓', txt: `<b>Resuelto ${esc(s.unidad_txt || '')}:</b> ${esc(s.descripcion)}`, sub: s.nota_cierre || '', foto: s.foto_cierre });
   });
   D.paquetes.forEach((p) => {

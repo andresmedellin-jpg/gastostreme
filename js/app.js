@@ -8,6 +8,7 @@ const vistas = {
   usuarios: () => import('./modulos/usuarios.js'),
   cobranza: () => import('./modulos/cobranza.js'),
   cfe: () => import('./modulos/cfe.js'),
+  portal: () => import('./modulos/portal.js'),
   rentas: () => import('./modulos/rentas.js'),
   personal: () => import('./modulos/personal.js'),
   reportes: () => import('./modulos/reportes.js'),

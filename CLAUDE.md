@@ -236,6 +236,24 @@ que hagas todo tú (GitHub, Supabase) y le digas el resultado. Lee también `REA
   Secretos pendientes los carga Andrés en Supabase: ANTHROPIC_API_KEY, META_APP_SECRET, META_VERIFY_TOKEN, WA_TOKEN, WA_PHONE_ID,
   IG_TOKEN, IG_ID, AVISO_WHATSAPP, (AVISO_PLANTILLA, BIENVENIDA_PLANTILLA, MODELO). Nunca escribe en frío a desconocidos.
 
+## Portal de residentes de Torre Elysium (21/12/2026, 0051, petición de Andrés)
+- **app.medco.mx/elysium/** (`elysium/index.html`, una sola página, sin importmap): cada condómino o inquilino entra con usuario y
+  contraseña y ve SOLO sus unidades: estado de cuenta del año (misma regla que la cobranza: mes pagado = al menos un pago), recibos que
+  ya entregó la administración (pagos con folio; uno por folio, mismo formato `js/recibo.js` con `window.__BASE_RECIBO`), aportación CFE,
+  avisos del edificio y sus reportes. Sesión propia (`storageKey: 'portal-elysium'`), no se mezcla con la de la plataforma.
+- **Seguridad:** los residentes NO son miembros; ninguna regla de las tablas les deja leer nada. Todo sale de funciones `security definer`:
+  `app.portal_yo(p_anio)`, `app.portal_reportar(unidad, categoría, descripción)` (crea `solicitudes` con `origen 'portal'`, máx. 10 al día
+  por unidad; llegan a Equipo → Reportes) y `app.portal_password_cambiada()`. anon no puede ejecutarlas.
+- Tablas: `residentes` (usuario, nombre, teléfono, activo, `debe_cambiar_password`, `ultimo_acceso`), `residente_unidades` (unidad +
+  `conceptos` ['mantenimiento','luz']: el dueño puede ver mantenimiento y el inquilino solo luz; quitar = `activo false`) y `avisos`
+  (título, cuerpo, fecha, hasta, importante, activo). RLS: administración.
+- Administración: **Treme → Torre Elysium → Portal** (módulo `portal.js`): Residentes (Dar acceso, Editar unidades, Nueva contraseña,
+  Quitar acceso) y Avisos. Crear cuentas, contraseñas y quitar acceso = función `usuarios` acciones `residente_crear|residente_password|
+  residente_activo` (dueño o socio). Correo interno `<usuario>@residentes.medco.mx`; usuario sugerido `elysium<unidad>`.
+- Pendiente acordado: pago con tarjeta (Stripe, sin costo fijo; 3.6 % + $3 por pago a cargo de quien cobra). Por ahora a nombre de Treme
+  (BBVA) hasta que exista Administración Torre Elysium, A.C.; entonces cuenta de Stripe nueva a nombre de la A.C. Dirección propia
+  elysium.medco.mx: requiere registro CNAME en WordPress.com (DNS de medco.mx) y un repositorio aparte para GitHub Pages.
+
 ## Unaria (NO va aquí)
 - **Unaria** (producto de Andrés con su socio Angel Galván Treviño) vive **completamente aparte**: repositorio
   `andresmedellin-jpg/unaria` (unaria.mx, unaria.mx/app = la app modelo, unaria.mx/demo = demos de Galcor/inmobiliaria),

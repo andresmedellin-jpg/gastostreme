@@ -1,0 +1,454 @@
+<!doctype html>
+<!-- Portal de residentes de Torre Elysium (21/12/2026). app.medco.mx/elysium/
+     Cada condómino o inquilino entra con su usuario y ve SOLO sus unidades: estado de cuenta, recibos que ya entregó la
+     administración, aportación CFE, avisos del edificio y sus reportes. Lee con las funciones app.portal_* (migración 0051);
+     no tiene acceso a ninguna tabla de la plataforma. Las cuentas se dan en app.medco.mx → Treme → Torre Elysium → Portal. -->
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Torre Elysium · Portal de residentes</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#101216">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Torre Elysium">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <link rel="apple-touch-icon" href="../img/icono-apple.png">
+  <link rel="icon" href="../img/icono-32.png">
+  <style>
+    @font-face { font-family: Inter; font-weight: 400; src: url(../fonts/inter-latin-400-normal.woff2) format('woff2'); font-display: swap; }
+    @font-face { font-family: Inter; font-weight: 600; src: url(../fonts/inter-latin-600-normal.woff2) format('woff2'); font-display: swap; }
+    @font-face { font-family: Inter; font-weight: 700; src: url(../fonts/inter-latin-700-normal.woff2) format('woff2'); font-display: swap; }
+    :root {
+      --papel: #F4F3EF; --tinta: #101216; --tinta-2: #4A4F59; --tinta-3: #858A94; --linea: #E4E2DC; --blanco: #fff;
+      --vino: #8B1A1A; --ok: #0F7A4F; --ok-s: #E6F2EC; --mal: #B42318; --mal-s: #FBEAE8; --ambar: #A15C07; --ambar-s: #FBF1E1;
+    }
+    * { box-sizing: border-box; }
+    html, body { overflow-x: clip; }
+    body { margin: 0; font: 15px/1.5 Inter, Arial, Helvetica, sans-serif; background: var(--papel); color: var(--tinta);
+      -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    a { color: inherit; }
+    .oculto { display: none !important; }
+
+    /* ---------- acceso ---------- */
+    .acceso { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; }
+    .acceso-caja { width: 100%; max-width: 400px; }
+    .marca { text-align: center; margin-bottom: 26px; }
+    .marca .eti { color: var(--vino); font-size: 11px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; }
+    .marca h1 { margin: 6px 0 4px; font-size: 30px; letter-spacing: .08em; font-weight: 700; text-transform: uppercase; }
+    .marca p { margin: 0; color: var(--tinta-2); font-size: 14px; }
+    .tarjeta { background: var(--blanco); border: 1px solid var(--linea); border-radius: 14px; padding: 20px; }
+    form.f { display: grid; gap: 14px; }
+    label.c { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var(--tinta-2); }
+    .c input, .c select, .c textarea { width: 100%; padding: 12px 13px; border: 1px solid #D6D3CB; border-radius: 10px; background: #fff; font-size: 16px; }
+    .c input:focus, .c select:focus, .c textarea:focus { outline: 2px solid var(--tinta); outline-offset: -1px; border-color: var(--tinta); }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 18px; border-radius: 10px;
+      border: 1px solid var(--tinta); background: var(--tinta); color: #fff; font-weight: 600; cursor: pointer; text-decoration: none; }
+    .btn:disabled { opacity: .55; cursor: wait; }
+    .btn.sec { background: #fff; color: var(--tinta); border-color: #D6D3CB; }
+    .btn.chico { min-height: 36px; padding: 0 12px; font-size: 13px; }
+    .btn.plano { background: none; border-color: transparent; color: var(--tinta-2); min-height: 36px; padding: 0 8px; }
+    .msg { color: var(--mal); font-size: 14px; min-height: 1.2em; margin: 0; }
+    .ayuda { color: var(--tinta-3); font-size: 13px; text-align: center; margin: 14px 0 0; }
+
+    /* ---------- portal ---------- */
+    .barra { position: sticky; top: 0; z-index: 5; background: var(--tinta); color: #fff; padding: calc(10px + env(safe-area-inset-top)) 16px 10px; }
+    .barra-in { max-width: 980px; margin: 0 auto; display: flex; align-items: center; gap: 12px; }
+    .barra .nom { font-weight: 700; letter-spacing: .1em; text-transform: uppercase; font-size: 14px; }
+    .barra .nom small { display: block; font-weight: 400; letter-spacing: 0; text-transform: none; opacity: .7; font-size: 12px; }
+    .barra .esp { flex: 1; }
+    .barra button { background: none; border: 1px solid rgba(255,255,255,.25); color: #fff; border-radius: 8px; padding: 7px 11px; font-size: 13px; cursor: pointer; }
+    .tabs { display: flex; gap: 4px; max-width: 980px; margin: 0 auto; padding: 14px 16px 0; }
+    .tabs button { border: 0; background: none; padding: 9px 14px; border-radius: 999px; font-weight: 600; color: var(--tinta-2); cursor: pointer; display: inline-flex; gap: 7px; align-items: center; }
+    .tabs button.on { background: var(--tinta); color: #fff; }
+    .tabs .cnt { background: var(--vino); color: #fff; border-radius: 999px; font-size: 11px; padding: 0 6px; min-width: 18px; text-align: center; }
+    main { max-width: 980px; margin: 0 auto; padding: 16px 16px 40px; display: grid; gap: 16px; }
+    .sec-eti { color: var(--vino); font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; margin: 0 0 2px; }
+    h2 { margin: 0; font-size: 22px; }
+    h3 { margin: 0 0 10px; font-size: 16px; }
+    .sub { color: var(--tinta-2); margin: 2px 0 0; font-size: 14px; }
+    .rejilla { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+    .estado { display: flex; gap: 14px; align-items: flex-start; }
+    .estado .ic { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+    .estado .ic svg { width: 22px; height: 22px; }
+    .estado.ok .ic { background: var(--ok-s); color: var(--ok); }
+    .estado.mal .ic { background: var(--mal-s); color: var(--mal); }
+    .estado .t { font-size: 13px; color: var(--tinta-2); }
+    .estado .v { font-size: 20px; font-weight: 700; margin: 2px 0; }
+    .estado.mal .v { color: var(--mal); } .estado.ok .v { color: var(--ok); }
+    .estado .d { font-size: 13px; color: var(--tinta-3); }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { border: 1px solid #D6D3CB; background: #fff; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .chip.on { background: var(--tinta); color: #fff; border-color: var(--tinta); }
+    .meses { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; margin-top: 8px; }
+    .mes { text-align: center; font-size: 11px; color: var(--tinta-3); }
+    .mes i { display: block; height: 26px; border-radius: 6px; margin-bottom: 3px; background: #EEECE6; }
+    .mes.ok i { background: var(--ok); } .mes.no i { background: var(--mal); } .mes.fut i { background: #F3F2EE; border: 1px dashed #D6D3CB; }
+    .mes.na i { background: #EEECE6; }
+    .leyenda { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--tinta-2); margin-top: 12px; }
+    .leyenda span::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
+    .lista { display: grid; }
+    .fila { display: flex; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--linea); }
+    .fila:first-child { border-top: 0; }
+    .fila .cuerpo { flex: 1; min-width: 0; }
+    .fila .cuerpo b { display: block; }
+    .fila .cuerpo small { color: var(--tinta-3); }
+    .fila .monto { font-weight: 700; white-space: nowrap; }
+    .badge { display: inline-block; border-radius: 999px; font-size: 12px; font-weight: 600; padding: 2px 9px; white-space: nowrap; }
+    .badge.ok { background: var(--ok-s); color: var(--ok); } .badge.mal { background: var(--mal-s); color: var(--mal); }
+    .badge.ambar { background: var(--ambar-s); color: var(--ambar); } .badge.gris { background: #EEECE6; color: var(--tinta-2); }
+    .aviso { border-left: 3px solid var(--linea); padding: 2px 0 2px 14px; }
+    .aviso + .aviso { margin-top: 16px; }
+    .aviso.imp { border-left-color: var(--vino); }
+    .aviso .fecha { font-size: 12px; color: var(--tinta-3); }
+    .aviso p { margin: 4px 0 0; white-space: pre-line; color: var(--tinta-2); }
+    details.pagos { margin-top: 12px; border-top: 1px solid var(--linea); padding-top: 10px; }
+    details.pagos summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--tinta-2); }
+    details.pagos[open] summary { margin-bottom: 4px; }
+    .vacio { color: var(--tinta-3); text-align: center; padding: 18px 8px; }
+    .cab { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px; }
+    .cab select { padding: 8px 10px; border: 1px solid #D6D3CB; border-radius: 8px; background: #fff; }
+    .pie { text-align: center; color: var(--tinta-3); font-size: 12px; padding: 6px 0 20px; }
+    .toast { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(20px); opacity: 0; transition: .25s;
+      background: var(--tinta); color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; z-index: 20; max-width: calc(100% - 32px); }
+    .toast.ver { opacity: 1; transform: translateX(-50%); } .toast.error { background: var(--mal); }
+    .cargando { text-align: center; color: var(--tinta-3); padding: 60px 0; }
+
+    @media (max-width: 720px) {
+      .tabs { position: fixed; bottom: 0; left: 0; right: 0; z-index: 6; background: #fff; border-top: 1px solid var(--linea); margin: 0; max-width: none;
+        padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); justify-content: space-around; }
+      .tabs button { flex-direction: column; gap: 2px; font-size: 11px; padding: 6px 4px; border-radius: 10px; flex: 1; position: relative; }
+      .tabs button svg { width: 22px; height: 22px; }
+      .tabs button.on { background: none; color: var(--tinta); }
+      .tabs button.on svg { stroke-width: 2.2; }
+      .tabs .cnt { position: absolute; top: 2px; left: 55%; }
+      main { padding-bottom: 100px; }
+      .barra .nom small { display: none; }
+      .meses { grid-template-columns: repeat(6, 1fr); row-gap: 8px; }
+    }
+    @media (min-width: 721px) { .tabs button svg { width: 17px; height: 17px; } }
+  </style>
+</head>
+<body>
+  <div id="app"><div class="cargando">Cargando…</div></div>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="../js/vendor/supabase.min.js"></script>
+  <script type="module">
+    import { pintarRecibo, abrirVentanaRecibo } from '../js/recibo.js';
+    window.__BASE_RECIBO = new URL('../', location.href).href;   // logo y letra del recibo desde la raíz del sitio
+
+    const URL_SB = 'https://mqzuaxxnidaokhdqcurm.supabase.co';
+    const LLAVE = 'sb_publishable_y1lW-QidgXb4LoVtqoC2rw_5Oj4GpKJ';
+    const DOMINIO = '@residentes.medco.mx';
+    const EMISOR = 'Grupo Inmobiliario Treme';
+    // Sesión propia (otra llave de guardado que app.medco.mx): entrar aquí no mezcla la sesión con la plataforma
+    const sb = window.supabase.createClient(URL_SB, LLAVE, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'portal-elysium' } });
+    const db = sb.schema('app');
+
+    const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+    const MES3 = MESES.map((m) => m.slice(0, 3));
+    const TIPO = { local: 'Local', oficina: 'Oficina', depto: 'Departamento', loft: 'Loft', bodega: 'Bodega', casa: 'Casa' };
+    const CONCEPTO = { mantenimiento: 'Mantenimiento', luz: 'Energía eléctrica' };
+    const ESTADO_REP = { abierta: ['ambar', 'Recibido'], asignada: ['ambar', 'En atención'], resuelta: ['ok', 'Resuelto'] };
+    const CATEGORIAS = ['Fuga de agua', 'Electricidad', 'Elevador', 'Limpieza', 'Ruido', 'Seguridad', 'Áreas comunes', 'Otro'];
+    const app = document.getElementById('app');
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const fmt = (n) => Number(n || 0).toLocaleString('es-MX', { style: 'currency', currency: 'MXN' });
+    const fecha = (iso) => { if (!iso) return '—'; const d = new Date(String(iso).slice(0, 10) + 'T12:00:00'); return `${d.getDate()} de ${MESES[d.getMonth()].toLowerCase()} de ${d.getFullYear()}`; };
+    const fechaCorta = (iso) => { const d = new Date(iso); return d.toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }); };
+    const nombreU = (u) => `${TIPO[u.tipo] || 'Unidad'} ${u.identificador}`;
+    const forma = (f) => ({ Transfer: 'Transferencia' }[f] || f || '—');
+    const r2 = (n) => Math.round(n * 100) / 100;
+    const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+    const IC = {
+      inicio: svg('<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'),
+      cuenta: svg('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
+      recibos: svg('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>'),
+      avisos: svg('<path d="M4 13V9a1 1 0 0 1 1-1h3l7-4v14l-7-4H5a1 1 0 0 1-1-1zM18 9a3 3 0 0 1 0 6"/>'),
+      reportar: svg('<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.6-.6-2.5z"/>'),
+      ok: svg('<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>'),
+      alerta: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.01"/>'),
+    };
+
+    let tt;
+    function toast(t, error = false) {
+      const el = document.getElementById('toast'); el.textContent = t; el.className = 'toast ver' + (error ? ' error' : '');
+      clearTimeout(tt); tt = setTimeout(() => { el.className = 'toast'; }, error ? 6000 : 3000);
+    }
+
+    const st = { vista: 'inicio', anio: null, unidad: null, cat: '' };
+    let D = null;
+
+    // ---------- acceso ----------
+    function pantallaAcceso(aviso = '') {
+      app.innerHTML = `<div class="acceso"><div class="acceso-caja">
+        <div class="marca"><div class="eti">Portal de residentes</div><h1>Torre Elysium</h1><p>Av. Fundadores 105, San Pedro Garza García</p></div>
+        <div class="tarjeta"><form class="f" id="f-acceso" autocomplete="on">
+          <label class="c">Usuario<input name="u" autocomplete="username" autocapitalize="off" spellcheck="false" required></label>
+          <label class="c">Contraseña<input name="p" type="password" autocomplete="current-password" required></label>
+          <p class="msg" id="m">${esc(aviso)}</p>
+          <button class="btn" id="b">Entrar</button>
+        </form></div>
+        <p class="ayuda">¿No tiene usuario u olvidó su contraseña?<br>Solicítelo a la administración del edificio.</p>
+      </div></div>`;
+      const f = document.getElementById('f-acceso');
+      f.onsubmit = async (e) => {
+        e.preventDefault();
+        const b = document.getElementById('b'), m = document.getElementById('m');
+        const u = f.u.value.trim().toLowerCase();
+        b.disabled = true; m.textContent = '';
+        const { error } = await sb.auth.signInWithPassword({ email: u.includes('@') ? u : u + DOMINIO, password: f.p.value });
+        if (error) { b.disabled = false; m.textContent = /banned/i.test(error.message) ? 'Su acceso fue suspendido. Comuníquese con la administración.' : 'Usuario o contraseña incorrectos.'; return; }
+        cargar();
+      };
+    }
+
+    function pantallaPassword(obligatorio) {
+      app.innerHTML = `<div class="acceso"><div class="acceso-caja">
+        <div class="marca"><div class="eti">Portal de residentes</div><h1>Torre Elysium</h1>
+          <p>${obligatorio ? `Bienvenido(a), ${esc(D.residente.nombre)}. Por seguridad, elija una contraseña personal.` : 'Cambiar contraseña'}</p></div>
+        <div class="tarjeta"><form class="f" id="f-pw">
+          <label class="c">Contraseña nueva<input name="a" type="password" minlength="8" autocomplete="new-password" required></label>
+          <label class="c">Repítala<input name="b" type="password" minlength="8" autocomplete="new-password" required></label>
+          <p class="msg" id="m"></p>
+          <button class="btn" id="b">Guardar contraseña</button>
+          ${obligatorio ? '' : '<button type="button" class="btn sec" id="cancelar">Cancelar</button>'}
+        </form></div>
+        <p class="ayuda">Mínimo 8 caracteres.</p>
+      </div></div>`;
+      const f = document.getElementById('f-pw');
+      document.getElementById('cancelar')?.addEventListener('click', pintar);
+      f.onsubmit = async (e) => {
+        e.preventDefault();
+        const m = document.getElementById('m'), b = document.getElementById('b');
+        if (f.a.value !== f.b.value) { m.textContent = 'Las contraseñas no coinciden.'; return; }
+        b.disabled = true;
+        const { error } = await sb.auth.updateUser({ password: f.a.value });
+        if (error) { b.disabled = false; m.textContent = /different|same/i.test(error.message) ? 'Elija una contraseña distinta a la temporal.' : 'No se pudo guardar: ' + error.message; return; }
+        await db.rpc('portal_password_cambiada');
+        D.residente.debe_cambiar_password = false;
+        toast('Contraseña actualizada');
+        pintar();
+      };
+    }
+
+    async function salir() { await sb.auth.signOut(); D = null; pantallaAcceso(); }
+
+    // ---------- datos ----------
+    async function cargar(anio) {
+      const { data: s } = await sb.auth.getSession();
+      if (!s.session) return pantallaAcceso();
+      if (!D) app.innerHTML = '<div class="cargando">Cargando…</div>';
+      const { data, error } = await db.rpc('portal_yo', { p_anio: anio || st.anio || null });
+      if (error) {
+        if (/Sin acceso/i.test(error.message)) { await sb.auth.signOut(); return pantallaAcceso('Este usuario no tiene acceso al portal. Comuníquese con la administración.'); }
+        app.innerHTML = `<div class="acceso"><div class="acceso-caja tarjeta"><p>No se pudo cargar la información.</p><p class="msg">${esc(error.message)}</p>
+          <button class="btn" onclick="location.reload()">Reintentar</button></div></div>`;
+        return;
+      }
+      D = data; st.anio = D.anio;
+      if (!st.unidad || !D.unidades.some((u) => u.id === st.unidad)) st.unidad = D.unidades[0]?.id || null;
+      if (D.residente.debe_cambiar_password) return pantallaPassword(true);
+      pintar();
+    }
+
+    // Estado de cuenta: igual que la administración — un mes está pagado si tiene al menos un pago registrado
+    function cuenta(u) {
+      const hoy = new Date(D.hoy + 'T12:00:00');
+      const ultimoMes = D.anio < hoy.getFullYear() ? 11 : D.anio > hoy.getFullYear() ? -1 : hoy.getMonth();
+      return u.cuotas.filter((q) => ['mantenimiento', 'luz'].includes(q.concepto)).sort((a, b) => a.concepto.localeCompare(b.concepto) * -1).map((q) => {
+        const pagos = D.pagos.filter((p) => p.unidad_id === u.id && p.concepto === q.concepto);
+        const pagado = (i) => pagos.filter((p) => +p.periodo.slice(5, 7) - 1 === i).reduce((s, p) => s + Number(p.monto), 0);
+        const cobra = q.cobra && !u.exento;
+        const marcas = Array.from({ length: 12 }, (_, i) => pagado(i) > 0 ? 'ok' : !cobra ? 'na' : i > ultimoMes ? 'fut' : 'no');
+        const pendientes = marcas.map((m, i) => m === 'no' ? i : -1).filter((i) => i >= 0);
+        return { ...q, cobra, marcas, pendientes, adeudo: pendientes.length * Number(q.monto), pagos };
+      });
+    }
+
+    // ---------- pintar ----------
+    const VISTAS = [['inicio', 'Inicio'], ['cuenta', 'Estado de cuenta'], ['recibos', 'Recibos'], ['avisos', 'Avisos'], ['reportar', 'Reportes']];
+    function pintar() {
+      const nAvisos = D.avisos.length;
+      app.innerHTML = `
+        <header class="barra"><div class="barra-in">
+          <div class="nom">Torre Elysium<small>Portal de residentes</small></div><div class="esp"></div>
+          <button id="b-pw" title="Cambiar contraseña">Contraseña</button><button id="b-salir">Salir</button>
+        </div></header>
+        <nav class="tabs" aria-label="Secciones">${VISTAS.map(([k, t]) => `<button data-v="${k}" class="${st.vista === k ? 'on' : ''}">${IC[k]}<span>${t === 'Estado de cuenta' && innerWidth <= 720 ? 'Cuenta' : t}</span>${k === 'avisos' && nAvisos ? `<span class="cnt">${nAvisos}</span>` : ''}</button>`).join('')}</nav>
+        <main id="v"></main>`;
+      document.getElementById('b-salir').onclick = salir;
+      document.getElementById('b-pw').onclick = () => pantallaPassword(false);
+      app.querySelectorAll('[data-v]').forEach((b) => { b.onclick = () => { st.vista = b.dataset.v; pintar(); scrollTo(0, 0); }; });
+      const v = document.getElementById('v');
+      if (!D.unidades.length) { v.innerHTML = '<div class="tarjeta vacio">Su usuario aún no tiene unidades asignadas. Comuníquese con la administración.</div>'; return; }
+      ({ inicio, cuenta: vistaCuenta, recibos, avisos, reportar })[st.vista](v);
+      v.insertAdjacentHTML('beforeend', '<div class="pie">Administración Torre Elysium · Para cualquier aclaración, comuníquese con la administración del edificio.</div>');
+    }
+
+    const selectorUnidad = () => D.unidades.length < 2 ? '' : `<div class="chips">${D.unidades.map((u) =>
+      `<button class="chip ${u.id === st.unidad ? 'on' : ''}" data-u="${u.id}">${esc(nombreU(u))}</button>`).join('')}</div>`;
+    const enlazarUnidad = (v, fn) => v.querySelectorAll('[data-u]').forEach((b) => { b.onclick = () => { st.unidad = b.dataset.u; fn(v); }; });
+    const unidadSel = () => D.unidades.find((u) => u.id === st.unidad) || D.unidades[0];
+
+    function tarjetaEstado(u) {
+      const cs = cuenta(u).filter((c) => c.cobra || c.pagos.length);
+      const adeudo = cs.reduce((s, c) => s + c.adeudo, 0);
+      const meses = new Set(cs.flatMap((c) => c.pendientes)).size;
+      const ok = adeudo === 0;
+      return `<div class="tarjeta"><div class="estado ${ok ? 'ok' : 'mal'}"><div class="ic">${ok ? IC.ok : IC.alerta}</div><div>
+        <div class="t">${esc(nombreU(u))} · ${D.anio}</div>
+        <div class="v">${ok ? 'Al corriente' : fmt(adeudo)}</div>
+        <div class="d">${ok ? 'No tiene pagos pendientes en el año.' : `Pendiente: ${cs.filter((c) => c.pendientes.length).map((c) =>
+          `${CONCEPTO[c.concepto]} (${c.pendientes.length} ${c.pendientes.length === 1 ? 'mes' : 'meses'})`).join(' · ')}`}</div>
+        ${cs.length ? `<div class="d" style="margin-top:6px">Cuota mensual: ${cs.filter((c) => c.cobra).map((c) => `${CONCEPTO[c.concepto]} ${fmt(c.monto)}`).join(' · ') || '—'}</div>` : ''}
+      </div></div></div>`;
+    }
+
+    function tarjetaCFE(u) {
+      if (!u.cfe || u.cfe.treme) return '';
+      const falta = Math.max(0, r2(Number(u.cfe.cuota) - Number(u.cfe.pagado)));
+      return `<div class="tarjeta"><div class="estado ${falta < 0.5 ? 'ok' : 'mal'}"><div class="ic">${falta < 0.5 ? IC.ok : IC.alerta}</div><div>
+        <div class="t">Aportación extraordinaria CFE · ${esc(nombreU(u))}</div>
+        <div class="v">${falta < 0.5 ? 'Cubierta' : fmt(falta)}</div>
+        <div class="d">Medidores individuales de energía eléctrica. Aportación por unidad: ${fmt(u.cfe.cuota)}${Number(u.cfe.pagado) > 0 && falta >= 0.5 ? ` · Abonado: ${fmt(u.cfe.pagado)}` : ''}.</div>
+      </div></div></div>`;
+    }
+
+    function inicio(v) {
+      const importantes = D.avisos.filter((a) => a.importante).slice(0, 2);
+      const ultimos = D.pagos.slice().sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '')).slice(0, 4);
+      v.innerHTML = `
+        <div><p class="sec-eti">Bienvenido(a)</p><h2>${esc(D.residente.nombre)}</h2>
+          <p class="sub">${D.unidades.map((u) => esc(nombreU(u))).join(' · ')} · ${esc(D.edificio)}</p></div>
+        ${importantes.length ? `<div class="tarjeta">${importantes.map((a) => avisoHTML(a)).join('')}</div>` : ''}
+        <div class="rejilla">${D.unidades.map(tarjetaEstado).join('')}${D.unidades.map(tarjetaCFE).join('')}</div>
+        <div class="tarjeta"><h3>Últimos pagos registrados</h3>
+          ${ultimos.length ? `<div class="lista">${ultimos.map(filaPago).join('')}</div>` : '<div class="vacio">Sin pagos registrados este año.</div>'}
+          <button class="btn sec chico" id="ver-cuenta" style="margin-top:8px">Ver estado de cuenta</button></div>`;
+      document.getElementById('ver-cuenta').onclick = () => { st.vista = 'cuenta'; pintar(); scrollTo(0, 0); };
+    }
+
+    const filaPago = (p) => {
+      const u = D.unidades.find((x) => x.id === p.unidad_id);
+      return `<div class="fila"><div class="cuerpo"><b>${CONCEPTO[p.concepto] || p.concepto} · ${MESES[+p.periodo.slice(5, 7) - 1]} ${p.periodo.slice(0, 4)}</b>
+        <small>${D.unidades.length > 1 ? esc(nombreU(u)) + ' · ' : ''}Pagado el ${fecha(p.fecha)} · ${esc(forma(p.forma_pago))}</small></div>
+        <div class="monto">${fmt(p.monto)}</div></div>`;
+    };
+
+    function vistaCuenta(v) {
+      const u = unidadSel(), cs = cuenta(u);
+      const hoy = new Date(D.hoy + 'T12:00:00').getFullYear();
+      v.innerHTML = `
+        <div class="cab"><div><p class="sec-eti">Estado de cuenta</p><h2>${esc(nombreU(u))}</h2></div>
+          <select id="anio" aria-label="Año">${[hoy, hoy - 1, hoy - 2].map((a) => `<option ${a === D.anio ? 'selected' : ''}>${a}</option>`).join('')}</select></div>
+        ${selectorUnidad()}
+        ${tarjetaEstado(u)}
+        ${cs.map((c) => `<div class="tarjeta"><h3>${CONCEPTO[c.concepto]} <span class="badge ${c.pendientes.length ? 'mal' : 'ok'}" style="margin-left:6px">${c.pendientes.length ? `${c.pendientes.length} pendiente${c.pendientes.length === 1 ? '' : 's'}` : 'Al corriente'}</span></h3>
+          <div class="sub">${c.cobra ? `Cuota mensual ${fmt(c.monto)}` : 'Sin cuota vigente'}</div>
+          <div class="meses">${c.marcas.map((m, i) => `<div class="mes ${m}" title="${MESES[i]}: ${{ ok: 'pagado', no: 'pendiente', fut: 'por vencer', na: 'sin cuota' }[m]}"><i></i>${MES3[i]}</div>`).join('')}</div>
+          ${c.pagos.length ? `<details class="pagos"><summary>Ver pagos (${c.pagos.length})</summary><div class="lista">${c.pagos.slice().reverse().map(filaPago).join('')}</div></details>` : ''}
+        </div>`).join('') || '<div class="tarjeta vacio">Esta unidad no tiene cuotas registradas.</div>'}
+        <div class="leyenda"><span style="--c:var(--ok)">Pagado</span><span style="--c:var(--mal)">Pendiente</span><span style="--c:#F3F2EE">Por vencer</span></div>
+        <p class="sub" style="font-size:13px">Este estado de cuenta muestra el año seleccionado. Si encuentra alguna diferencia, comuníquese con la administración con su comprobante de pago.</p>`;
+      enlazarUnidad(v, vistaCuenta);
+      document.getElementById('anio').onchange = async (e) => { st.anio = +e.target.value; await cargar(st.anio); };
+    }
+
+    // Recibos = los que ya entregó la administración (pagos con folio). Uno por folio.
+    function folios() {
+      const g = new Map();
+      D.pagos.filter((p) => p.folio).forEach((p) => { if (!g.has(p.folio)) g.set(p.folio, []); g.get(p.folio).push(p); });
+      return [...g].map(([folio, ps]) => ({ folio, ps, fecha: ps.map((p) => p.fecha).sort().pop(), total: ps.reduce((s, p) => s + Number(p.monto), 0) }))
+        .sort((a, b) => b.fecha.localeCompare(a.fecha) || b.folio.localeCompare(a.folio));
+    }
+    function recibos(v) {
+      const fs = folios();
+      const hoy = new Date(D.hoy + 'T12:00:00').getFullYear();
+      v.innerHTML = `
+        <div class="cab"><div><p class="sec-eti">Recibos</p><h2>Recibos de pago</h2><p class="sub">Comprobantes emitidos por la administración.</p></div>
+          <select id="anio" aria-label="Año">${[hoy, hoy - 1, hoy - 2].map((a) => `<option ${a === D.anio ? 'selected' : ''}>${a}</option>`).join('')}</select></div>
+        <div class="tarjeta">${fs.length ? `<div class="lista">${fs.map((r) => {
+          const ks = [...new Set(r.ps.map((p) => CONCEPTO[p.concepto]))].join(' + ');
+          const ms = [...new Set(r.ps.map((p) => MESES[+p.periodo.slice(5, 7) - 1]))].join(', ');
+          return `<div class="fila"><div class="cuerpo"><b>Folio ${esc(r.folio)}</b><small>${esc(ks)} · ${esc(ms)} · ${fecha(r.fecha)}</small></div>
+            <div class="monto">${fmt(r.total)}</div><button class="btn sec chico" data-folio="${esc(r.folio)}">Ver</button></div>`;
+        }).join('')}</div>` : '<div class="vacio">No hay recibos emitidos en este año. Los recibos aparecen aquí cuando la administración confirma su pago.</div>'}</div>`;
+      document.getElementById('anio').onchange = async (e) => { st.anio = +e.target.value; await cargar(st.anio); };
+      v.querySelectorAll('[data-folio]').forEach((b) => { b.onclick = () => verRecibo(fs.find((r) => r.folio === b.dataset.folio)); });
+    }
+
+    // Mismo formato que entrega la administración (js/recibo.js)
+    async function verRecibo(r) {
+      const w = abrirVentanaRecibo();
+      if (!w) return toast('Permita ventanas emergentes para ver el recibo.', true);
+      const us = [...new Set(r.ps.map((p) => p.unidad_id))].map((id) => D.unidades.find((u) => u.id === id)).filter(Boolean);
+      const u = us[0];
+      const cuotaDe = (uu, k) => uu.cuotas.find((q) => q.concepto === k);
+      const nombre = cuotaDe(u, r.ps[0].concepto)?.pagador || u.ocupante || D.residente.nombre;
+      const conIva = us.some((x) => x.con_iva);
+      const lineas = r.ps.slice().sort((a, b) => a.periodo.localeCompare(b.periodo) || a.concepto.localeCompare(b.concepto) * -1).map((p) => {
+        const uu = D.unidades.find((x) => x.id === p.unidad_id), monto = Number(p.monto), base = r2(monto / 1.16);
+        const cuota = Number(cuotaDe(uu, p.concepto)?.monto || 0);
+        return { concepto: (CONCEPTO[p.concepto] || p.concepto) + (us.length > 1 ? ` · ${nombreU(uu)}` : ''), detalle: `${MESES[+p.periodo.slice(5, 7) - 1]} ${p.periodo.slice(0, 4)}`,
+          cantidad: conIva ? fmt(base) : 1, precioTexto: conIva ? fmt(r2(monto - base)) : null, precio: monto, subtotal: monto, base, completo: !(cuota > 0) || monto >= cuota };
+      });
+      const total = r2(lineas.reduce((s, l) => s + l.subtotal, 0)), subtotal = r2(lineas.reduce((s, l) => s + l.base, 0));
+      const ks = [...new Set(r.ps.map((p) => p.concepto))].sort().reverse().map((k) => CONCEPTO[k]).join(' + ');
+      const ms = [...new Set(r.ps.map((p) => p.periodo))].sort();
+      const per = ms.length === 1 ? `${MESES[+ms[0].slice(5, 7) - 1]} ${ms[0].slice(0, 4)}` : `${MESES[+ms[0].slice(5, 7) - 1]} a ${MESES[+ms.at(-1).slice(5, 7) - 1]} ${ms.at(-1).slice(0, 4)}`;
+      const tipo = TIPO[u.tipo] || 'Unidad';
+      await pintarRecibo(w, {
+        titulo: `${nombre} - ${tipo} ${u.identificador} - ${ks} ${per}`, folio: r.folio, fecha: r.fecha,
+        info: [['Recibí de', nombre], [us.length > 1 ? 'Unidades' : tipo, `${us.map((x) => x.identificador).join(', ')} · ${D.edificio}`], ['Concepto', ks], ['Periodo', per],
+          ['Recibido por', 'Administración — ' + EMISOR], ['Método de pago', [...new Set(r.ps.map((p) => forma(p.forma_pago)))].join(' / ')]],
+        lineas, total, moneda: 'MXN',
+        ...(conIva ? { colCantidad: 'Importe', colPrecio: 'IVA 16 %', subtotal, ivaTexto: fmt(r2(total - subtotal)) } : {}),
+        liquidado: lineas.every((l) => l.completo),
+        aviso: `Este recibo ampara el pago de ${ks} correspondiente al periodo indicado, para ${us.map((x) => nombreU(x)).join(', ')} de ${D.edificio}, recibido a nombre de ${nombre}.`,
+      });
+    }
+
+    const avisoHTML = (a) => `<div class="aviso ${a.importante ? 'imp' : ''}"><div class="fecha">${fecha(a.fecha)}${a.importante ? ' · <b style="color:var(--vino)">Importante</b>' : ''}</div>
+      <b>${esc(a.titulo)}</b>${a.cuerpo ? `<p>${esc(a.cuerpo)}</p>` : ''}</div>`;
+    function avisos(v) {
+      v.innerHTML = `<div><p class="sec-eti">Avisos</p><h2>Avisos del edificio</h2></div>
+        <div class="tarjeta">${D.avisos.length ? D.avisos.map(avisoHTML).join('') : '<div class="vacio">No hay avisos por el momento.</div>'}</div>`;
+    }
+
+    function reportar(v) {
+      const u = unidadSel();
+      v.innerHTML = `
+        <div><p class="sec-eti">Reportes</p><h2>Reportar una falla</h2><p class="sub">Su reporte llega directamente al equipo de mantenimiento del edificio.</p></div>
+        <div class="tarjeta"><form class="f" id="f-rep">
+          ${D.unidades.length > 1 ? `<label class="c">Unidad<select name="u">${D.unidades.map((x) => `<option value="${x.id}" ${x.id === u.id ? 'selected' : ''}>${esc(nombreU(x))}</option>`).join('')}</select></label>` : ''}
+          <div class="c">Tipo de falla<div class="chips">${CATEGORIAS.map((c) => `<button type="button" class="chip ${st.cat === c ? 'on' : ''}" data-c="${c}">${c}</button>`).join('')}</div></div>
+          <label class="c">Descripción<textarea name="d" rows="4" maxlength="900" required placeholder="Describa qué ocurre y dónde (por ejemplo: fuga debajo del lavabo del baño)"></textarea></label>
+          <p class="msg" id="m"></p>
+          <button class="btn" id="b">Enviar reporte</button>
+        </form></div>
+        <div class="tarjeta"><h3>Mis reportes</h3>${D.reportes.length ? `<div class="lista">${D.reportes.map((r) => {
+          const [c, t] = ESTADO_REP[r.estado] || ['gris', r.estado];
+          return `<div class="fila"><div class="cuerpo"><b>${esc(r.descripcion)}</b><small>${esc(r.unidad || '')} · ${fechaCorta(r.creado_en)}${r.estado === 'resuelta' && r.nota_cierre ? ' · ' + esc(r.nota_cierre) : ''}</small></div>
+            <span class="badge ${c}">${t}</span></div>`;
+        }).join('')}</div>` : '<div class="vacio">No ha enviado reportes.</div>'}</div>`;
+      const f = document.getElementById('f-rep');
+      f.querySelectorAll('[data-c]').forEach((b) => { b.onclick = () => { st.cat = st.cat === b.dataset.c ? '' : b.dataset.c; f.querySelectorAll('[data-c]').forEach((x) => x.classList.toggle('on', x.dataset.c === st.cat)); }; });
+      f.onsubmit = async (e) => {
+        e.preventDefault();
+        const m = document.getElementById('m'), b = document.getElementById('b');
+        if (f.d.value.trim().length < 3) { m.textContent = 'Describa la falla.'; return; }
+        b.disabled = true; m.textContent = '';
+        const { error } = await db.rpc('portal_reportar', { p_unidad: f.u ? f.u.value : u.id, p_categoria: st.cat, p_descripcion: f.d.value.trim() });
+        if (error) { b.disabled = false; m.textContent = /más tarde/i.test(error.message) ? 'Ha enviado muchos reportes hoy. Intente más tarde o avise en caseta.' : 'No se pudo enviar. Intente de nuevo.'; return; }
+        st.cat = ''; toast('Reporte enviado. Gracias.');
+        await cargar();
+      };
+    }
+
+    sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT' && D) { D = null; pantallaAcceso(); } });
+    cargar();
+  </script>
+</body>
+</html>

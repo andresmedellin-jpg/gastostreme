@@ -21,12 +21,14 @@ export function abrirVentanaRecibo() {
   return w;
 }
 
+// Rutas (logo, letra, html2pdf) relativas a la raíz del sitio. El portal de residentes (/elysium/) fija window.__BASE_RECIBO.
+const BASE = () => window.__BASE_RECIBO || location.href;
 // Logo y letra (Inter) van incrustados, para que salgan igual al guardar como PDF y sin depender de internet
 const cache = {};
 async function incrustar(ruta) {
   if (cache[ruta] !== undefined) return cache[ruta];
   try {
-    const blob = await (await fetch(new URL(ruta, location.href))).blob();
+    const blob = await (await fetch(new URL(ruta, BASE()))).blob();
     cache[ruta] = await new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.readAsDataURL(blob); });
   } catch { cache[ruta] = ''; }
   return cache[ruta];
@@ -47,7 +49,7 @@ export async function pintarRecibo(w, d) {
   const EMI = d.emisor || EMISOR, COLOR = d.color || ROJO;
   const [img, ff] = await Promise.all([d.logo ? incrustar(d.logo) : logo(), fuentes()]);
   const m = d.moneda || 'MXN';
-  const libPDF = new URL('js/vendor/html2pdf.bundle.min.js', location.href).href;
+  const libPDF = new URL('js/vendor/html2pdf.bundle.min.js', BASE()).href;
   const quien = (d.info.find(([k]) => /recib[ií] de/i.test(k)) || [])[1] || '';
   const archivo = (`Recibo ${d.folio || ''} ${quien}`.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() || 'Recibo') + '.pdf';
   const html = `<!doctype html><html lang="es"><head><meta charset="utf-8">

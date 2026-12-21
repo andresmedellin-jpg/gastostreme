@@ -1118,3 +1118,15 @@ a.cbm-c:hover, button.cbm-c:hover { border-color: #101216; }
 }
 /* Red de seguridad: nada ensancha la página de lado en el celular (las tablas anchas se deslizan en su propio marco) */
 html, body { overflow-x: clip; }
+
+/* Portal de residentes (administración): lista de unidades con casillas de mantenimiento / luz */
+.po-unidades { max-height: 300px; overflow: auto; border: 1px solid var(--border, #e4e2dc); border-radius: 10px; }
+.po-u { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; padding: 8px 12px; border-bottom: 1px solid var(--border, #eeece6); }
+.po-u:last-child { border-bottom: 0; }
+.po-u.on { background: #F7F6F2; }
+.po-u label { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; margin: 0; }
+.po-u-nom small { margin-left: 4px; }
+.po-u-k { display: inline-flex; gap: 14px; font-size: 13px; }
+.po-tabla td.acciones { white-space: normal; }
+.po-tabla td.acciones .btn { margin: 2px 0; }
+@media (max-width: 720px) { .po-tabla td.acciones { display: flex; flex-wrap: wrap; gap: 6px; } }

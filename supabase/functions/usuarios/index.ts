@@ -38,14 +38,22 @@ Deno.serve(async (req) => {
   const { data: quien } = await admin.auth.getUser(token);
   if (!quien?.user) return falla(req, "Sesión no válida", 401);
 
-  const { data: yo } = await admin.from("miembros").select("org_id, rol")
+  const { data: yo } = await admin.from("miembros").select("org_id, rol, roles, nombre")
     .eq("user_id", quien.user.id).eq("activo", true).maybeSingle();
-  if (!yo || yo.rol !== "dueno") return falla(req, "Solo el dueño puede administrar usuarios", 403);
+  if (!yo) return falla(req, "Solo el dueño puede administrar usuarios", 403);
   const orgId: string = yo.org_id;
   const miId: string = quien.user.id;
 
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return falla(req, "Solicitud inválida"); }
+
+  // Cuentas del portal de residentes (app.medco.mx/elysium/): las da el dueño o el socio
+  if (typeof body.accion === "string" && body.accion.startsWith("residente_")) {
+    const esSocio = yo.rol === "socio" || (yo.roles ?? []).includes("socio");
+    if (yo.rol !== "dueno" && !esSocio) return falla(req, "Solo el dueño o el socio dan acceso al portal", 403);
+    return residentes(req, admin, orgId, yo.nombre ?? "", body);
+  }
+  if (yo.rol !== "dueno") return falla(req, "Solo el dueño puede administrar usuarios", 403);
 
   // Validaciones comunes
   const validarRoles = (rol: unknown, roles: unknown) => {
@@ -168,3 +176,87 @@ Deno.serve(async (req) => {
       return falla(req, "Acción desconocida");
   }
 });
+
+// ---------- portal de residentes ----------
+// Correo interno de los residentes: <usuario>@residentes.medco.mx (no chocan con los usuarios de la plataforma).
+// Un residente NO es miembro: no entra a app.medco.mx; solo al portal, que lee con las funciones app.portal_*.
+const DOMINIO_RESIDENTES = Deno.env.get("DOMINIO_RESIDENTES") ?? "residentes.medco.mx";
+// deno-lint-ignore no-explicit-any
+async function residentes(req: Request, admin: any, orgId: string, quien: string, body: Record<string, unknown>) {
+  const validarPassword = (p: unknown) =>
+    typeof p === "string" && p.length >= 6 && p.length <= 72 ? null : "La contraseña debe tener entre 6 y 72 caracteres";
+  const residenteDeMiOrg = async (id: unknown) => {
+    if (typeof id !== "string") return null;
+    const { data } = await admin.from("residentes").select("id, user_id").eq("org_id", orgId).eq("id", id).maybeSingle();
+    return data;
+  };
+
+  switch (body.accion) {
+    case "residente_crear": {
+      const nombre = String(body.nombre ?? "").trim();
+      const usuario = String(body.usuario ?? "").trim().toLowerCase();
+      const telefono = String(body.telefono ?? "").trim() || null;
+      if (!nombre) return falla(req, "Escribe el nombre");
+      if (!/^[a-z0-9._-]{3,30}$/.test(usuario)) return falla(req, "El usuario debe tener de 3 a 30 letras o números, sin espacios ni acentos");
+      const e1 = validarPassword(body.password);
+      if (e1) return falla(req, e1);
+      const { data: centro } = await admin.from("centros").select("id").eq("org_id", orgId).eq("id", body.centro_id as string).maybeSingle();
+      if (!centro) return falla(req, "Edificio inválido");
+      // Unidades: [{ unidad_id, conceptos: ['mantenimiento','luz'] }] del mismo edificio
+      const lista = Array.isArray(body.unidades) ? body.unidades as { unidad_id: string; conceptos: string[] }[] : [];
+      if (!lista.length) return falla(req, "Elige al menos una unidad");
+      if (lista.some((x) => !Array.isArray(x.conceptos) || !x.conceptos.length || x.conceptos.some((k) => !["mantenimiento", "luz"].includes(k)))) {
+        return falla(req, "Elige qué ve de cada unidad (mantenimiento o luz)");
+      }
+      const { data: us } = await admin.from("unidades").select("id").eq("org_id", orgId).eq("centro_id", centro.id).in("id", lista.map((x) => x.unidad_id));
+      if ((us?.length ?? 0) !== lista.length) return falla(req, "Unidad inválida");
+      const [{ data: r1 }, { data: r2 }] = await Promise.all([
+        admin.from("residentes").select("id").eq("usuario", usuario).maybeSingle(),
+        admin.from("miembros").select("user_id").eq("usuario", usuario).maybeSingle(),
+      ]);
+      if (r1 || r2) return falla(req, `El usuario "${usuario}" ya existe`);
+
+      const { data: creado, error } = await admin.auth.admin.createUser({
+        email: `${usuario}@${DOMINIO_RESIDENTES}`, password: body.password as string, email_confirm: true,
+        user_metadata: { nombre, portal: "residente" },
+      });
+      if (error || !creado.user) return falla(req, "No se pudo crear la cuenta: " + (error?.message ?? ""));
+      const { data: res, error: e2 } = await admin.from("residentes").insert({
+        org_id: orgId, centro_id: centro.id, user_id: creado.user.id, nombre, usuario, telefono, creado_por: quien,
+      }).select("id").single();
+      if (!e2) {
+        const { error: e3 } = await admin.from("residente_unidades").insert(lista.map((x) => ({ residente_id: res.id, unidad_id: x.unidad_id, conceptos: x.conceptos })));
+        if (!e3) return json(req, { ok: true, id: res.id });
+      }
+      // no dejar cuentas a medias
+      if (res?.id) await admin.from("residentes").update({ activo: false, user_id: null, usuario: `${usuario}-falla-${Date.now()}` }).eq("id", res.id);
+      await admin.auth.admin.deleteUser(creado.user.id);
+      return falla(req, "No se pudo dar de alta al residente");
+    }
+
+    case "residente_password": {
+      const r = await residenteDeMiOrg(body.id);
+      if (!r?.user_id) return falla(req, "Residente no encontrado", 404);
+      const e = validarPassword(body.password);
+      if (e) return falla(req, e);
+      const { error } = await admin.auth.admin.updateUserById(r.user_id, { password: body.password as string });
+      if (error) return falla(req, error.message);
+      await admin.from("residentes").update({ debe_cambiar_password: true }).eq("id", r.id);
+      return json(req, { ok: true });
+    }
+
+    case "residente_activo": {
+      const r = await residenteDeMiOrg(body.id);
+      if (!r?.user_id) return falla(req, "Residente no encontrado", 404);
+      const activo = body.activo === true;
+      // Sin acceso = no entra ni con la sesión que ya tenía abierta
+      const { error } = await admin.auth.admin.updateUserById(r.user_id, { ban_duration: activo ? "none" : "876000h" });
+      if (error) return falla(req, error.message);
+      await admin.from("residentes").update({ activo }).eq("id", r.id);
+      return json(req, { ok: true });
+    }
+
+    default:
+      return falla(req, "Acción desconocida");
+  }
+}
