@@ -290,7 +290,7 @@ que hagas todo tú (GitHub, Supabase) y le digas el resultado. Lee también `REA
   su celular (Llegó / Salió, con confirmación). La hora la pone el servidor y lo registrado no se cambia desde ahí: lo corrige administración en
   Torre Elysium → Equipo → Asistencia. Las faltas y permisos los sigue marcando Andrés.
 - Acceso: perfil "Registro de asistencia" (rol `lectura`, `modulos` = {checador}, `centros` = su edificio). Se da de alta en Grupo → Usuarios
-  ("Listos para dar de alta"). `app.es_miembro` es false para quien solo tiene checador: no lee ninguna tabla; todo sale de
+  ("Listos para dar de alta"). `app.es_miembro` y `app.puede_ver_empresa` (0054) son false para quien solo tiene checador: no lee ninguna tabla; todo sale de
   `app.checador_lista()` y `app.checador_marcar(empleado, accion)`. Al agregar otra sección a esa persona vuelve a contar como miembro.
 - Turno de noche (Fernando, 18:00–06:00): hasta 6 h después de su salida se muestra el turno de ayer, para registrarle la salida en la mañana.
 - `app.asistencia_registrar` = cálculo interno (sin permisos, nadie la llama directo); `asistencia_marcar` revisa permisos y la usa.
