@@ -115,6 +115,8 @@ export const MODULOS = [
   { id: 'servicios', grupo: 'Servicios', titulo: 'Luz, gas y agua',  icono: ICONOS.medidor,   roles: ['dueno','administracion','cobranza'], listo: true, opcional: true, vista: 'lecturas' },
   // La pantalla del celular del personal de piso (vigilancia, limpieza): solo la ve quien tiene el rol "equipo"
   { id: 'turno', grupo: 'Operación', titulo: 'Mi turno', icono: ICONOS.turno, roles: ['equipo'], soloRoles: ['equipo'], listo: true },
+  // Registro de asistencia: solo entradas y salidas del personal del edificio (Gabriel, guardia de Torre Elysium)
+  { id: 'checador', grupo: 'Operación', titulo: 'Registro de asistencia', icono: ICONOS.asistencia, roles: ['lectura'], soloRoles: ['lectura'], soloAsignado: true, listo: true },
   { id: 'banco',      grupo: 'Finanzas', titulo: 'Banco',            icono: ICONOS.banco,      roles: ['dueno','administracion'], listo: true },
   { id: 'importar',   grupo: 'Operación', titulo: 'Importar datos',  icono: ICONOS.importar,  roles: ['dueno','administracion'], listo: true, opcional: true },
   { id: 'usuarios',   grupo: 'Operación', titulo: 'Usuarios',         icono: ICONOS.usuarios,   roles: ['dueno'], listo: true },
@@ -138,6 +140,8 @@ export const PERFILES = [
     desc: 'Tareas, rondines, incidencias y asistencia de su personal, y las bodegas (material que entra y sale). No ve dinero.' },
   { id: 'encargado_luz', titulo: 'Encargado de edificio + cobro de luz', rol: 'encargado', roles: ['cobranza'], modulos: ['personal', 'bodegas', 'luz'],
     desc: 'Lo del encargado (equipo y bodegas) y además registra y revisa los cobros de luz. No ve el mantenimiento ni otro dinero.' },
+  { id: 'checador',  titulo: 'Registro de asistencia',     rol: 'lectura', roles: [], modulos: ['checador'], porEdificio: true,
+    desc: 'Solo anota cuándo llega y cuándo se va cada persona del edificio que elijas. No ve nada más.' },
   { id: 'equipo',    titulo: 'Equipo (vigilancia, limpieza)', rol: 'equipo', roles: [],
     desc: 'Desde su celular: checa con foto, hace su rondín, marca sus pendientes, recibe paquetes y busca placas. No ve dinero. Mejor dale acceso desde Nómina y equipo → Plantilla para ligarlo a su ficha.' },
   { id: 'admin',     titulo: 'Administración',             rol: 'administracion', roles: [],
@@ -151,6 +155,7 @@ export const SUGERIDOS = MARCA.demo || CLIENTE ? [] : [
   { nombre: 'Miguel Medellín',   usuario: 'miguel',   perfil: 'socio',     empresas: 'todas' },
   { nombre: 'Liz Lomelí',        usuario: 'liz',      perfil: 'mantenimiento', empresas: ['Treme'], centros: ['Torre Elysium'] },
   { nombre: 'Bárbara Wilson',    usuario: 'barby',    perfil: 'mantenimiento_limpieza', empresas: ['Treme'], centros: ['Plaza Hudson', 'Plaza GM 202'] },
+  { nombre: 'Gabriel Rocha',     usuario: 'gabriel',  perfil: 'checador',  empresas: ['Treme'], centros: ['Torre Elysium'], empleado_id: 'e5f24996-339f-44be-8ec8-f2b868d9ea19' },
 ];
 
 // Una sola lista de categorías de gasto para toda la plataforma (Gastos, Obras, Inicio, reportes).
@@ -205,7 +210,7 @@ export const MUNDOS = [
     modulos: ['inicio', 'patrimonio', 'gastos', 'rayas', 'banco', 'importar', 'usuarios'], titulos: { inicio: 'Resumen del grupo', gastos: 'Gastos consolidados', patrimonio: 'Patrimonio' } },
   { id: 'treme', nombre: 'Treme', sub: 'Grupo Inmobiliario', empresa: /treme/i, color: '#8B1A1A', logo: 'logo-treme',
     // Orden del menú (25/11/2026, petición de Andrés): Resumen · Torre Elysium · Plazas y rentas · Gastos · Patrimonio
-    modulos: ['inicio', 'cobranza', 'cfe', 'portal', 'personal', 'bodegas', 'plazas', 'rentas', 'prospectos', 'pedidos', 'servicios', 'lecturas', 'gastos', 'patrimonio'],
+    modulos: ['inicio', 'cobranza', 'cfe', 'portal', 'personal', 'bodegas', 'plazas', 'rentas', 'prospectos', 'pedidos', 'servicios', 'lecturas', 'gastos', 'patrimonio', 'checador'],
     titulos: { inicio: 'Resumen', cobranza: 'Cobranza Elysium', plazas: 'Plazas', pedidos: 'Limpieza', servicios: 'Luz, gas y agua', lecturas: 'Lecturas' } },
   { id: 'medco', nombre: 'MEDCO', sub: 'Desarrollos y Proyectos', empresa: /medco/i, color: '#23408E', logo: 'logo-medco',
     modulos: ['inicio', 'obras', 'prospectos', 'cotizaciones', 'inventario', 'gastos', 'personal', 'bodegas', 'patrimonio'], titulos: { inicio: 'Resumen', bodegas: 'Material de obra' } },

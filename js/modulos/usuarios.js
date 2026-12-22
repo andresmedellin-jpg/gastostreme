@@ -74,7 +74,7 @@ function pintar() {
     </section>` : '';
   raiz.querySelectorAll('[data-sug]').forEach((b) => b.addEventListener('click', () => {
     const s = pendientes[+b.dataset.sug];
-    formulario(null, { nombre: s.nombre, usuario: s.usuario, perfil: s.perfil, empresas: idsEmpresas(s.empresas),
+    formulario(null, { nombre: s.nombre, usuario: s.usuario, perfil: s.perfil, empleado_id: s.empleado_id, empresas: idsEmpresas(s.empresas),
       centros: s.centros ? edificios().filter((c) => s.centros.includes(c.nombre)).map((c) => c.id) : null });
   }));
 
@@ -124,7 +124,7 @@ function formulario(u = null, pre = {}) {
           ${estado.empresas.map((e) => `<label class="opcion opcion-linea"><input type="checkbox" name="emp" value="${e.id}"
             ${empresasActuales == null || empresasActuales.includes(e.id) ? 'checked' : ''} ${empresasActuales == null ? 'disabled' : ''}> ${esc(e.nombre)}</label>`).join('')}
         </fieldset>
-        <fieldset class="opciones" id="uf-edif"><legend>Edificios que cobra</legend>
+        <fieldset class="opciones" id="uf-edif"><legend>Edificios</legend>
           ${edificios().map((c) => `<label class="opcion opcion-linea"><input type="checkbox" name="cen" value="${c.id}" ${centrosActuales.includes(c.id) ? 'checked' : ''}> ${esc(c.nombre)}</label>`).join('')}
         </fieldset>
         ${editando ? '' : `<label>Contraseña temporal <small>(se la das en persona; la cambia al entrar)</small>
@@ -159,6 +159,7 @@ function formulario(u = null, pre = {}) {
       modulos: perfil.modulos || null,
       centros: perfil.porEdificio ? [...form.querySelectorAll('[name=cen]:checked')].map((c) => c.value) : null,
       password: editando ? undefined : form.password.value,
+      empleado_id: editando ? undefined : pre.empleado_id,   // liga el usuario con su ficha de la plantilla
     };
     if (perfil.porEdificio && !cuerpo.centros.length) return toast('Elige al menos un edificio', true);
     if (!cuerpo.nombre) return toast('Escribe el nombre', true);

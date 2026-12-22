@@ -23,6 +23,7 @@ const vistas = {
   banco: () => import('./modulos/banco.js'),
   importar: () => import('./modulos/importar.js'),
   turno: () => import('./modulos/turno.js'),
+  checador: () => import('./modulos/checador.js'),
 };
 
 // ================= MARCA =================

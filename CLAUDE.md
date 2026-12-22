@@ -285,6 +285,16 @@ que hagas todo tú (GitHub, Supabase) y le digas el resultado. Lee también `REA
   `asistencia_marcar` usa el turno del día si hay y deja al personal checar solo su entrada/salida.
 - Turnos: "volver a su horario normal" deja el renglón sin horas (no se borra).
 
+## Registro de asistencia (22/12/2026, 0053, módulo `checador.js`, petición de Andrés)
+- Víctor ya no está en la Torre: Gabriel Rocha (guardia de planta baja, 06:00–18:00) anota SOLO entradas y salidas del personal de Elysium desde
+  su celular (Llegó / Salió, con confirmación). La hora la pone el servidor y lo registrado no se cambia desde ahí: lo corrige administración en
+  Torre Elysium → Equipo → Asistencia. Las faltas y permisos los sigue marcando Andrés.
+- Acceso: perfil "Registro de asistencia" (rol `lectura`, `modulos` = {checador}, `centros` = su edificio). Se da de alta en Grupo → Usuarios
+  ("Listos para dar de alta"). `app.es_miembro` es false para quien solo tiene checador: no lee ninguna tabla; todo sale de
+  `app.checador_lista()` y `app.checador_marcar(empleado, accion)`. Al agregar otra sección a esa persona vuelve a contar como miembro.
+- Turno de noche (Fernando, 18:00–06:00): hasta 6 h después de su salida se muestra el turno de ayer, para registrarle la salida en la mañana.
+- `app.asistencia_registrar` = cálculo interno (sin permisos, nadie la llama directo); `asistencia_marcar` revisa permisos y la usa.
+
 ## Acceso por persona (11/11/2026, migración 0034) — un solo app.medco.mx, cada quien ve lo suyo
 - `miembros.centros` (uuid[], null = todos los de sus empresas): edificios que ve. La base lo hace valer con `app.en_mis_centros`
   en centros, unidades, cuotas, pagos y bodegas. `miembros.modulos` (text[], null = los de su rol): secciones que ve
