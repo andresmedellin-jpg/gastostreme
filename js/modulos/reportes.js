@@ -131,7 +131,7 @@ async function cargar() {
 }
 
 // ---------- documento ----------
-const n0 = (v) => '$' + Number(v || 0).toLocaleString('es-MX', { maximumFractionDigits: 0 });
+const n0 = (v) => '$' + Number(v || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const signo = (v) => (v >= 0 ? '+' : '−') + n0(Math.abs(v));
 const etiqueta = (u) => ({ local: 'Local ', depto: 'Depto ', oficina: 'Oficina ' }[u.tipo] || '') + u.identificador;
 

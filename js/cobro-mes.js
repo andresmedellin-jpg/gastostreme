@@ -2,7 +2,6 @@
 // Las usan Cobranza → Pagos del mes (para cambiar entre mantenimiento y luz) y el Resumen (acceso directo a Elysium).
 import { fmt, esc } from './lib.js';
 import { ico } from './iconos.js';
-import { fmtK } from './visual.js';
 
 // Anillo de avance (15/12/2026: más visual, menos texto)
 const anillo = (pct, color) => { const r = 30, c = 2 * Math.PI * r, v = Math.max(0, Math.min(100, pct));
@@ -40,8 +39,8 @@ export function tarjetasCobro({ conceptos, periodo, activo = '', destino }) {
       ${anillo(c.pct, COLOR[k] || '#101216')}
       <span class="cbm-datos">
         <span class="cbm-eti">${ico(ICO[k] || 'coins', 15)}${TITULO[k]} · ${esc(periodo)}</span>
-        <strong title="${fmt(c.cobrado)} de ${fmt(c.esperado)}">${fmtK(c.cobrado)} <small>de ${fmtK(c.esperado)}</small></strong>
-        <small>${ico('circle-check', 14)} <b>${c.pagaron}</b>/${c.n}${c.faltan ? ` · ${ico('hourglass', 14)} <b class="neg">${fmtK(c.pendiente)}</b>` : ''}</small>
+        <strong title="${fmt(c.cobrado)} de ${fmt(c.esperado)}">${fmt(c.cobrado)} <small>de ${fmt(c.esperado)}</small></strong>
+        <small>${ico('circle-check', 14)} <b>${c.pagaron}</b>/${c.n}${c.faltan ? ` · ${ico('hourglass', 14)} <b class="neg">${fmt(c.pendiente)}</b>` : ''}</small>
       </span>
     </${tag}>`;
   };
@@ -52,8 +51,8 @@ export function tarjetasCobro({ conceptos, periodo, activo = '', destino }) {
       ${anillo(pctT, '#101216')}
       <span class="cbm-datos">
         <span class="cbm-eti">${ico('coins', 15)}Total del mes</span>
-        <strong title="${fmt(tot.cobrado)} de ${fmt(tot.esperado)}">${fmtK(tot.cobrado)} <small>de ${fmtK(tot.esperado)}</small></strong>
-        <small>${ico('hourglass', 14)} <b class="${tot.pendiente ? 'neg' : ''}">${fmtK(tot.pendiente)}</b> por cobrar</small>
+        <strong title="${fmt(tot.cobrado)} de ${fmt(tot.esperado)}">${fmt(tot.cobrado)} <small>de ${fmt(tot.esperado)}</small></strong>
+        <small>${ico('hourglass', 14)} <b class="${tot.pendiente ? 'neg' : ''}">${fmt(tot.pendiente)}</b> por cobrar</small>
       </span>
     </div>` : ''}
   </div>`;

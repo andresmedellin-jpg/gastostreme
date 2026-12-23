@@ -115,11 +115,7 @@ function editarTC() {
 const num = (v) => Number(v || 0);
 const aMXN = (v, moneda) => num(v) * ((moneda || 'MXN') === 'USD' ? tc.valor : 1);
 const valMX = (a) => aMXN(a.valor_comercial, a.moneda);
-const usd = (v) => '$' + Math.round(v).toLocaleString('es-MX') + ' USD';
-const corto = (v) => {
-  const a = Math.abs(v);
-  return (v < 0 ? '−' : '') + (a >= 1e6 ? `$${(a / 1e6).toFixed(1)} M` : a >= 1e4 ? `$${Math.round(a / 1e3)} mil` : fmt(a));
-};
+const usd = (v) => '$' + Number(v || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' USD';
 const pct = (v, d = 1) => (v * 100).toLocaleString('es-MX', { maximumFractionDigits: d, minimumFractionDigits: d }) + ' %';
 const centroDe = (id) => (estado.todosCentros.length ? estado.todosCentros : estado.centros).find((c) => c.id === id);
 const plazaDe = (a) => centroDe(a.centro_id)?.nombre || 'Sin plaza';
@@ -153,7 +149,7 @@ const inquilinos = (a) => contratosDe(a).filter((k) => k.activo && num(k.monto))
 const rentado = (a) => rentaDe(a) > 0;
 const rend = (a) => valMX(a) && rentaDe(a) ? rentaDe(a) * 12 / valMX(a) : 0;
 // En uso propio (oficinas de MEDCO, casa de la familia): no se cuentan como renta posible
-const pesos = (v) => '$' + Math.round(v).toLocaleString('es-MX');
+const pesos = (v) => fmt(v);
 const usoPropio = (a) => /operaci[oó]n medco|casa de mis/i.test(a.uso_actual || '') || /^casa$/i.test(a.tipo_unidad || '');
 const mediana = (l) => { const o = [...l].sort((x, y) => x - y), m = o.length >> 1; return o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2; };
 // Renta que podría dar un inmueble sin rentar, en pesos al mes: la capturada como "renta de mercado estimada";
@@ -232,35 +228,35 @@ function pintarPanorama(el) {
 
   // Para decidir: solo lo más importante
   const ideas = [];
-  if (proyectado) ideas.push({ c: 'aviso', t: `Puedes ganar ${corto(proyectado)} más al mes`, d: `Rentando lo disponible, según lo que ya cobras por m² en cada plaza. El detalle está en "Ver la proyección de lo disponible".` });
+  if (proyectado) ideas.push({ c: 'aviso', t: `Puedes ganar ${fmt(proyectado)} más al mes`, d: `Rentando lo disponible, según lo que ya cobras por m² en cada plaza. El detalle está en "Ver la proyección de lo disponible".` });
   if (bajo.length) ideas.push({ c: '', t: `${bajo.length} inmueble${bajo.length === 1 ? '' : 's'} rinde${bajo.length === 1 ? '' : 'n'} muy poco`,
     d: `${bajo.slice(0, 3).map((a) => `${esc(nombreLargo(a))} (${pct(rend(a))})`).join(', ')}${bajo.length > 3 ? '…' : ''}. Candidatos a subir renta o vender.` });
   if (caras[0]) ideas.push({ c: '', t: `Deuda más cara: ${esc(caras[0].acreedor)}`,
-    d: `${corto(saldoMX(caras[0]))}, con pago de ${fmt(pagoMX(caras[0]))} al mes (${pct(costoMes(caras[0]))} del saldo). Conviene liquidarla o refinanciarla primero.` });
+    d: `${fmt(saldoMX(caras[0]))}, con pago de ${fmt(pagoMX(caras[0]))} al mes (${pct(costoMes(caras[0]))} del saldo). Conviene liquidarla o refinanciarla primero.` });
 
   const segOcup = [
-    { t: 'Rentado', v: valRentado, c: '#101216', d: `${conRenta.length} inmuebles · ${corto(renta)}/mes` },
-    { t: 'Disponible', v: valLibre, c: '#C2862F', d: `${libres.length} inmuebles · podrían dar ${corto(proyectado)}/mes` },
+    { t: 'Rentado', v: valRentado, c: '#101216', d: `${conRenta.length} inmuebles · ${fmt(renta)}/mes` },
+    { t: 'Disponible', v: valLibre, c: '#C2862F', d: `${libres.length} inmuebles · podrían dar ${fmt(proyectado)}/mes` },
     { t: 'Uso propio', v: valPropio, c: '#C9C5BB', d: `${propios.length} inmuebles · ${propios.map((x) => esc(nombreActivo(x.a))).join(', ')}` },
   ].filter((x) => x.v > 0);
   const valOcup = segOcup.reduce((s, x) => s + x.v, 0);
 
   el.innerHTML = `
     <section class="pz-hero pz-hero5">
-      <div class="pz-neto"><span>Valor total del patrimonio</span><strong>${corto(total)}</strong>
-        <small>${corto(valMxn)} en México${valUsd ? ` + ${usd(valUsd)} en Estados Unidos` : ''}</small></div>
-      <div class="pz-m"><span>Renta mensual</span><strong>${corto(renta)}</strong><small>según Rentas${rentaUsd ? ` · incluye ${usd(rentaUsd)}` : ''}</small></div>
+      <div class="pz-neto"><span>Valor total del patrimonio</span><strong>${fmt(total)}</strong>
+        <small>${fmt(valMxn)} en México${valUsd ? ` + ${usd(valUsd)} en Estados Unidos` : ''}</small></div>
+      <div class="pz-m"><span>Renta mensual</span><strong>${fmt(renta)}</strong><small>según Rentas${rentaUsd ? ` · incluye ${usd(rentaUsd)}` : ''}</small></div>
       <div class="pz-m"><span>Rendimiento anual</span><strong>${pct(rendProm)}</strong><small>sobre lo rentado</small></div>
-      <div class="pz-m clic" data-ir="cobrar" tabindex="0"><span>Te deben</span><strong>${corto(porCobrar)}</strong><small>${deudores} cuenta${deudores === 1 ? '' : 's'} por cobrar</small></div>
-      <div class="pz-m clic" data-ir="pasivos" tabindex="0"><span>Deuda de las empresas</span><strong>${corto(deuda)}</strong><small>aparte, no se resta</small></div>
+      <div class="pz-m clic" data-ir="cobrar" tabindex="0"><span>Te deben</span><strong>${fmt(porCobrar)}</strong><small>${deudores} cuenta${deudores === 1 ? '' : 's'} por cobrar</small></div>
+      <div class="pz-m clic" data-ir="pasivos" tabindex="0"><span>Deuda de las empresas</span><strong>${fmt(deuda)}</strong><small>aparte, no se resta</small></div>
     </section>
 
     ${nRev ? `<details class="pz-aviso"><summary><em><b>${nRev} pendiente${nRev === 1 ? '' : 's'} por revisar</b> entre Patrimonio y Rentas</em><span>Ver</span></summary>${revisarHTML(rev)}</details>` : ''}
 
     <section class="panel pz-ocup">
-      <div class="panel-head"><h3>¿Qué tanto está trabajando tu patrimonio?</h3>${proyectado ? `<span class="pz-chip-ok">+${corto(proyectado)}/mes posibles</span>` : ''}</div>
-      <div class="pz-ocup-barra">${segOcup.map((x) => `<span style="flex:${x.v};background:${x.c}" title="${x.t} · ${corto(x.v)}"></span>`).join('')}</div>
-      <div class="pz-ocup-ley">${segOcup.map((x) => `<div><i style="background:${x.c}"></i><span>${x.t}</span><b>${valOcup ? pct(x.v / valOcup, 0) : '—'}</b><strong>${corto(x.v)}</strong><small>${x.d}</small></div>`).join('')}</div>
+      <div class="panel-head"><h3>¿Qué tanto está trabajando tu patrimonio?</h3>${proyectado ? `<span class="pz-chip-ok">+${fmt(proyectado)}/mes posibles</span>` : ''}</div>
+      <div class="pz-ocup-barra">${segOcup.map((x) => `<span style="flex:${x.v};background:${x.c}" title="${x.t} · ${fmt(x.v)}"></span>`).join('')}</div>
+      <div class="pz-ocup-ley">${segOcup.map((x) => `<div><i style="background:${x.c}"></i><span>${x.t}</span><b>${valOcup ? pct(x.v / valOcup, 0) : '—'}</b><strong>${fmt(x.v)}</strong><small>${x.d}</small></div>`).join('')}</div>
       ${libres.length ? `<details class="pz-mas"><summary>Ver la proyección de lo disponible</summary>${proyeccionHTML(libres, propios, proyectado, renta)}</details>` : ''}
     </section>
 
@@ -271,9 +267,9 @@ function pintarPanorama(el) {
         <thead><tr><th>${st.agrupa === 'plaza' ? 'Plaza' : 'Dueño legal'}</th><th class="pz-tg-barra">Valor</th><th class="num">Rentados</th><th class="num">Renta al mes</th><th class="num">Rendimiento</th></tr></thead>
         <tbody>${grupos.map((g) => `<tr class="${st.agrupa === 'plaza' ? 'clic' : ''}" ${st.agrupa === 'plaza' ? `data-plaza-ir="${esc(g.k)}" tabindex="0"` : ''}>
           <td data-l="${st.agrupa === 'plaza' ? 'Plaza' : 'Dueño'}"><b>${esc(g.k)}</b></td>
-          <td data-l="Valor" class="pz-tg-barra"><div class="pz-tg-v"><span><i style="width:${g.val / maxVal * 100}%"></i></span><b>${corto(g.val)}</b><small>${total ? pct(g.val / total, 0) : ''}</small></div></td>
+          <td data-l="Valor" class="pz-tg-barra"><div class="pz-tg-v"><span><i style="width:${g.val / maxVal * 100}%"></i></span><b>${fmt(g.val)}</b><small>${total ? pct(g.val / total, 0) : ''}</small></div></td>
           <td data-l="Rentados" class="num">${g.rent} de ${g.n}</td>
-          <td data-l="Renta al mes" class="num">${g.renta ? corto(g.renta) : '<span class="mut">—</span>'}</td>
+          <td data-l="Renta al mes" class="num">${g.renta ? fmt(g.renta) : '<span class="mut">—</span>'}</td>
           <td data-l="Rendimiento" class="num fuerte">${g.valRent ? pct(g.renta * 12 / g.valRent) : '<span class="mut">—</span>'}</td></tr>`).join('')}</tbody>
       </table></div>
       ${st.agrupa === 'plaza' ? '<p class="nota">Toca una plaza para ver sus inmuebles.</p>' : ''}
@@ -284,7 +280,7 @@ function pintarPanorama(el) {
         <ul>${ideas.slice(0, 3).map((i) => `<li class="${i.c}"><strong>${i.t}</strong><p>${i.d}</p></li>`).join('') || '<li>Sin alertas.</li>'}</ul></section>
       <section class="panel"><details class="pz-mas pz-sim-d"><summary><b>¿Qué pasa si vendo…?</b><span>Simula una venta y cómo baja la deuda</span></summary><div class="pz-sim" id="pz-sim"></div></details></section>
     </div>
-    <p class="nota">Los dólares se convierten a pesos con el tipo de cambio de arriba. La deuda pertenece a las empresas y se muestra aparte.${fuera ? ` Además se cobran ${corto(fuera)} al mes por áreas del edificio que no son inmuebles del patrimonio.` : ''}</p>`;
+    <p class="nota">Los dólares se convierten a pesos con el tipo de cambio de arriba. La deuda pertenece a las empresas y se muestra aparte.${fuera ? ` Además se cobran ${fmt(fuera)} al mes por áreas del edificio que no son inmuebles del patrimonio.` : ''}</p>`;
   el.querySelectorAll('[data-editar]').forEach((tr) => activar(tr, () => editar('activos', tr.dataset.editar)));
   el.querySelectorAll('[data-nuevo-contrato]').forEach((b) => b.addEventListener('click', () => ligarContrato(b.dataset.nuevoContrato)));
   el.querySelectorAll('[data-ligar]').forEach((b) => b.addEventListener('click', () => editar('activos', b.dataset.ligar)));
@@ -337,7 +333,7 @@ function ligarContrato(kid) {
     cuerpo: `<p class="sub-meta">${esc(centroDe(k.centro_id)?.nombre || 'Sin plaza')} · ${k.moneda === 'USD' ? usd(num(k.monto)) : fmt(k.monto)}/mes en Rentas.
       Marca el inmueble o los inmuebles que ocupa este contrato.</p>
       <div class="pz-cands" id="lc-l">${opciones.map((a) => `<label class="pz-cand"><input type="checkbox" value="${a.id}">
-        <span><b>${esc(nombreActivo(a))}</b><small>${inquilinos(a).length ? 'Rentado a ' + esc(inquilinos(a).join(', ')) : 'Sin renta'} · ${corto(valMX(a))}</small></span></label>`).join('')
+        <span><b>${esc(nombreActivo(a))}</b><small>${inquilinos(a).length ? 'Rentado a ' + esc(inquilinos(a).join(', ')) : 'Sin renta'} · ${fmt(valMX(a))}</small></span></label>`).join('')
         || '<div class="vacio">Esta plaza no tiene inmuebles en Patrimonio.</div>'}</div>`,
     pie: `<button class="btn btn-ghost" id="lc-nuevo">＋ Es un inmueble nuevo</button><span style="flex:1"></span>
       <button class="btn btn-ghost" id="lc-x">Cancelar</button><button class="btn btn-primary" id="lc-ok">Ligar</button>`,
@@ -380,13 +376,13 @@ function simulador(el, { caras, sinPago, renta }) {
     el.innerHTML = `<div class="panel-head"><h3>¿Qué pasa si vendo…?</h3><label class="pz-desc">Vender con descuento de <input type="number" id="pz-d" min="0" max="50" step="1" value="${st.descVenta ?? 10}"> %</label></div>
       <p class="sub-meta">Elige inmuebles; lo que se obtenga paga primero la deuda más cara.</p>
       <div class="pz-cands">${candidatos.slice(0, 16).map((a) => `<label class="pz-cand ${st.venta.has(a.id) ? 'on' : ''}"><input type="checkbox" value="${a.id}" ${st.venta.has(a.id) ? 'checked' : ''}>
-        <span><b>${esc(nombreActivo(a))}</b><small>${esc(plazaDe(a))} · ${rentado(a) ? `rinde ${pct(rend(a))}` : 'sin renta'} · ${corto(valMX(a))}</small></span></label>`).join('')}</div>
+        <span><b>${esc(nombreActivo(a))}</b><small>${esc(plazaDe(a))} · ${rentado(a) ? `rinde ${pct(rend(a))}` : 'sin renta'} · ${fmt(valMX(a))}</small></span></label>`).join('')}</div>
       ${elegidos.length ? `<div class="pz-res">
-        <div><span>Se obtiene</span><strong>${corto(bruto)}</strong></div>
-        <div><span>Renta que se pierde</span><strong class="neg">−${corto(rentaPerdida)}</strong><small>al mes</small></div>
-        <div><span>Pagos que se ahorran</span><strong class="pos">+${corto(pagosAhorro)}</strong><small>neto ${neto >= 0 ? '+' : ''}${corto(neto)} al mes</small></div></div>
-        <ul class="pz-liq">${liquida.map((x) => `<li><span>${esc(x.p.acreedor)}</span><b>${x.total ? 'Se liquida' : 'Abono ' + corto(x.usa)}</b></li>`).join('')}
-          ${caja > 0.5 ? `<li><span>Sobra en caja</span><b>${corto(caja)}</b></li>` : ''}</ul>
+        <div><span>Se obtiene</span><strong>${fmt(bruto)}</strong></div>
+        <div><span>Renta que se pierde</span><strong class="neg">−${fmt(rentaPerdida)}</strong><small>al mes</small></div>
+        <div><span>Pagos que se ahorran</span><strong class="pos">+${fmt(pagosAhorro)}</strong><small>neto ${neto >= 0 ? '+' : ''}${fmt(neto)} al mes</small></div></div>
+        <ul class="pz-liq">${liquida.map((x) => `<li><span>${esc(x.p.acreedor)}</span><b>${x.total ? 'Se liquida' : 'Abono ' + fmt(x.usa)}</b></li>`).join('')}
+          ${caja > 0.5 ? `<li><span>Sobra en caja</span><b>${fmt(caja)}</b></li>` : ''}</ul>
         <p class="nota">Estimación sin impuestos ni comisiones de venta.</p>`
       : '<div class="vacio">Elige uno o varios inmuebles para ver el efecto.</div>'}`;
     el.querySelectorAll('.pz-cand input').forEach((c) => c.addEventListener('change', () => { c.checked ? st.venta.add(c.value) : st.venta.delete(c.value); pintarSim(); }));
@@ -407,15 +403,15 @@ function pintarActivos(el) {
   el.innerHTML = `
     <div class="cx">${['', ...plazas].map((p) => {
       const l = activos.filter((a) => !p || plazaDe(a) === p);
-      return `<button class="cx-chip ${st.plaza === p ? 'activo' : ''}" data-plaza="${esc(p)}"><span>${esc(p || 'Todas')}</span><b>${l.length} · ${corto(l.reduce((s, a) => s + valMX(a), 0))}</b></button>`; }).join('')}</div>
+      return `<button class="cx-chip ${st.plaza === p ? 'activo' : ''}" data-plaza="${esc(p)}"><span>${esc(p || 'Todas')}</span><b>${l.length} · ${fmt(l.reduce((s, a) => s + valMX(a), 0))}</b></button>`; }).join('')}</div>
     <section class="panel">
-      <div class="panel-head"><h3>${filas.length} inmueble${filas.length !== 1 ? 's' : ''} · ${corto(filas.reduce((s, a) => s + valMX(a), 0))}</h3>
+      <div class="panel-head"><h3>${filas.length} inmueble${filas.length !== 1 ? 's' : ''} · ${fmt(filas.reduce((s, a) => s + valMX(a), 0))}</h3>
         <div class="filtros filtros-sm"><input type="search" id="pt-q" placeholder="Buscar unidad, plaza, inquilino…" value="${esc(st.q)}" aria-label="Buscar inmueble">
           <select id="pt-ent" aria-label="Dueño legal"><option value="">Todos los dueños</option>${entidades.map((e) => `<option value="${esc(e)}" ${st.entidad === e ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select></div></div>
       <div class="tabla-wrap"><table class="tabla tm">
         <thead><tr><th>Inmueble</th><th>Inquilino (según Rentas)</th><th class="num">m²</th><th class="num">Valor</th><th class="num">Renta/mes</th><th class="num">Rend. anual</th><th class="num">% del total</th></tr></thead>
         <tbody>${grupos.length ? grupos.map((g) => `
-          <tr class="pz-grupo"><td colspan="7"><b>${esc(g.p)}</b><span>${g.l.length} · ${corto(g.l.reduce((s, a) => s + valMX(a), 0))} · renta ${corto(g.l.reduce((s, a) => s + rentaDe(a), 0))}/mes</span></td></tr>
+          <tr class="pz-grupo"><td colspan="7"><b>${esc(g.p)}</b><span>${g.l.length} · ${fmt(g.l.reduce((s, a) => s + valMX(a), 0))} · renta ${fmt(g.l.reduce((s, a) => s + rentaDe(a), 0))}/mes</span></td></tr>
           ${g.l.map((a) => {
             const r = rentaDe(a), inq = inquilinos(a), rUsd = a.moneda === 'USD' && r ? r / tc.valor : 0;
             return `<tr class="clic" data-editar="${a.id}" tabindex="0">
@@ -473,16 +469,16 @@ function pintarCobrar(el) {
   };
   el.innerHTML = `
     <div class="vc-cifras">
-      <div class="vc-cifra"><span>Te deben</span><strong>${corto(total)}</strong><small>${vivas.length + rentas.length} cuenta${vivas.length + rentas.length === 1 ? '' : 's'}</small></div>
-      ${grupos.slice(0, 2).map((g) => `<div class="vc-cifra"><span>${esc(TIPOS_COBRO[g.t])}</span><strong>${corto(g.l.reduce((s, x) => s + aMXN(x.saldo, x.moneda), 0))}</strong><small>${g.l.length} cuenta${g.l.length === 1 ? '' : 's'}</small></div>`).join('')}
-      <div class="vc-cifra"><span>Rentas atrasadas</span><strong>${corto(totRentas)}</strong><small>${rentas.length} inquilino${rentas.length === 1 ? '' : 's'} · igual que en Rentas</small></div>
+      <div class="vc-cifra"><span>Te deben</span><strong>${fmt(total)}</strong><small>${vivas.length + rentas.length} cuenta${vivas.length + rentas.length === 1 ? '' : 's'}</small></div>
+      ${grupos.slice(0, 2).map((g) => `<div class="vc-cifra"><span>${esc(TIPOS_COBRO[g.t])}</span><strong>${fmt(g.l.reduce((s, x) => s + aMXN(x.saldo, x.moneda), 0))}</strong><small>${g.l.length} cuenta${g.l.length === 1 ? '' : 's'}</small></div>`).join('')}
+      <div class="vc-cifra"><span>Rentas atrasadas</span><strong>${fmt(totRentas)}</strong><small>${rentas.length} inquilino${rentas.length === 1 ? '' : 's'} · igual que en Rentas</small></div>
     </div>
     <section class="panel" style="margin-top:16px">
       <div class="panel-head"><h3>Cuentas por cobrar</h3><input type="search" id="pt-q" placeholder="Buscar nombre o unidad…" value="${esc(st.q)}" aria-label="Buscar cuenta"></div>
       <div class="tabla-wrap"><table class="tabla tm">
         <thead><tr><th>Quién debe</th><th class="num">Original</th><th class="num">Abonado</th><th class="num">Saldo</th><th></th></tr></thead>
-        <tbody>${grupos.map((g) => `<tr class="pz-grupo"><td colspan="5"><b>${esc(TIPOS_COBRO[g.t])}</b><span>${g.l.length} · ${corto(g.l.reduce((s, x) => s + aMXN(x.saldo, x.moneda), 0))}</span></td></tr>${g.l.map(fila).join('')}`).join('')}
-          ${rentas.length ? `<tr class="pz-grupo"><td colspan="5"><b>Rentas atrasadas</b><span>${rentas.length} · ${corto(totRentas)} · mismo cálculo que Rentas</span></td></tr>${rentas.map(filaRenta).join('')}` : ''}
+        <tbody>${grupos.map((g) => `<tr class="pz-grupo"><td colspan="5"><b>${esc(TIPOS_COBRO[g.t])}</b><span>${g.l.length} · ${fmt(g.l.reduce((s, x) => s + aMXN(x.saldo, x.moneda), 0))}</span></td></tr>${g.l.map(fila).join('')}`).join('')}
+          ${rentas.length ? `<tr class="pz-grupo"><td colspan="5"><b>Rentas atrasadas</b><span>${rentas.length} · ${fmt(totRentas)} · mismo cálculo que Rentas</span></td></tr>${rentas.map(filaRenta).join('')}` : ''}
           ${!grupos.length && !rentas.length ? '<tr><td colspan="5" class="vacio">Nadie te debe con este filtro.</td></tr>' : ''}</tbody>
       </table></div>
       ${pagadas.length ? `<details class="pz-mas"><summary>${pagadas.length} cuenta${pagadas.length === 1 ? '' : 's'} ya liquidada${pagadas.length === 1 ? '' : 's'}</summary>
@@ -593,11 +589,11 @@ function pintarPasivos(el) {
   el.innerHTML = `
     ${emps.length > 1 ? `<div class="cx">${[{ id: '', nombre_corto: 'Todas' }, ...emps].map((e) => {
       const l = pasivos.filter((p) => !e.id || p.empresa_id === e.id);
-      return `<button class="cx-chip ${(st.empDeuda || '') === e.id ? 'activo' : ''}" data-empd="${e.id}"><span>${esc(e.nombre_corto)}</span><b>${l.length} · ${corto(l.reduce((s, p) => s + saldoMX(p), 0))}</b></button>`; }).join('')}</div>` : ''}
+      return `<button class="cx-chip ${(st.empDeuda || '') === e.id ? 'activo' : ''}" data-empd="${e.id}"><span>${esc(e.nombre_corto)}</span><b>${l.length} · ${fmt(l.reduce((s, p) => s + saldoMX(p), 0))}</b></button>`; }).join('')}</div>` : ''}
     <div class="vc-cifras">
-      <div class="vc-cifra"><span>Deuda de las empresas</span><strong>${corto(total)}</strong><small>${filas.length} acreedores</small></div>
-      <div class="vc-cifra"><span>Pagos al mes</span><strong>${corto(pagos)}</strong><small>${filas.filter((p) => num(p.pago_mensual)).length} con pago registrado</small></div>
-      <div class="vc-cifra"><span>Sin calendario</span><strong>${corto(filas.filter((p) => !num(p.pago_mensual)).reduce((s, p) => s + saldoMX(p), 0))}</strong><small>sin pago mensual</small></div>
+      <div class="vc-cifra"><span>Deuda de las empresas</span><strong>${fmt(total)}</strong><small>${filas.length} acreedores</small></div>
+      <div class="vc-cifra"><span>Pagos al mes</span><strong>${fmt(pagos)}</strong><small>${filas.filter((p) => num(p.pago_mensual)).length} con pago registrado</small></div>
+      <div class="vc-cifra"><span>Sin calendario</span><strong>${fmt(filas.filter((p) => !num(p.pago_mensual)).reduce((s, p) => s + saldoMX(p), 0))}</strong><small>sin pago mensual</small></div>
       <div class="vc-cifra"><span>Las 2 más grandes</span><strong>${total ? pct(filas.map(saldoMX).sort((a, b) => b - a).slice(0, 2).reduce((s, x) => s + x, 0) / total, 0) : '—'}</strong><small>de toda la deuda</small></div>
     </div>
     <section class="panel" style="margin-top:16px">

@@ -8,10 +8,8 @@ import { reciboIngreso, reciboDeAbono } from '../recibo-ingreso.js';
 import { cifrasMes, tarjetasCobro } from '../cobro-mes.js';
 import { adeudoRenta } from '../adeudos-renta.js';
 import { ico } from '../iconos.js';
-import { fmtK } from '../visual.js';
 
 // Cifras grandes del Resumen sin centavos (se leen más rápido); en tablas y recibos siguen los centavos
-const fmt0 = (n) => (Number(n) < 0 ? '-' : '') + '$' + Math.abs(Math.round(Number(n) || 0)).toLocaleString('es-MX');
 
 const PRIVADOS = [];   // Casa y Socios sí son gasto de la empresa (todo sale de la empresa); Victoria no los ve por la base
 const FUENTES = {
@@ -193,7 +191,7 @@ async function cargarPendientes() {
   items.sort((a, b) => a.orden - b.orden);
   caja.hidden = !items.length;
   caja.innerHTML = items.length ? `<span class="ex-pend-tit">Necesita tu atención</span>${items.map((x) =>
-    `<a class="ex-pend-item ${x.tono}" href="${x.href}">${ico(x.i, 15)}<b>${x.n}</b> ${esc(x.txt)}${x.monto ? ` <span>${fmtK(x.monto)}</span>` : ''}</a>`).join('')}` : '';
+    `<a class="ex-pend-item ${x.tono}" href="${x.href}">${ico(x.i, 15)}<b>${x.n}</b> ${esc(x.txt)}${x.monto ? ` <span>${fmt(x.monto)}</span>` : ''}</a>`).join('')}` : '';
 }
 
 // Cuotas de mantenimiento y luz de las unidades activas de Elysium (solo dueños y administración ven estas cifras)
@@ -271,18 +269,18 @@ function pintar() {
     <section class="ex-hero">
       <div class="ex-util">
         <span class="ex-eti">Utilidad neta · ${esc(nomMes)} ${st.anio}</span>
-        <strong class="ex-grande" title="${fmt(util)}">${fmt0(util)}</strong>
+        <strong class="ex-grande" title="${fmt(util)}">${fmt(util)}</strong>
         <div class="ex-util-pie">
           <span>${tIng ? `Margen <b>${margen}%</b>` : 'Ingresos − egresos'}</span>
           ${delta(util, ant.util, nomAnt)}
         </div>
-        <div class="ex-barras6" aria-hidden="true">${(() => { const mx = Math.max(1, ...tendencia.map((t) => Math.abs(t.util)));
-          return tendencia.map((t, i) => `<span class="${i === tendencia.length - 1 ? 'hoy' : ''} ${t.util < 0 ? 'neg' : ''}" style="height:${Math.max(6, Math.abs(t.util) / mx * 100)}%" title="${CORTO[t.m]}: ${fmt0(t.util)}"><i>${t.util < 0 ? '−' : ''}${fmtK(Math.abs(t.util)).replace(/^\$/, '').replace(' mil', 'k').replace(' M', 'M')}</i><em>${CORTO[t.m]}</em></span>`).join(''); })()}</div>
+        <ul class="ex-util6">${(() => { const mx = Math.max(1, ...tendencia.map((t) => Math.abs(t.util)));
+          return tendencia.map((t, i) => `<li class="${i === tendencia.length - 1 ? 'hoy' : ''} ${t.util < 0 ? 'neg' : ''}"><em>${CORTO[t.m]}</em><span><i style="width:${Math.max(2, Math.abs(t.util) / mx * 100)}%"></i></span><b>${fmt(t.util)}</b></li>`).join(''); })()}</ul>
       </div>
       <div class="ex-mini">
         ${kpi('Entró', tIng, ant.ing, nomAnt, `${ing.length} cobros`, tendencia.map((t) => t.ing), '#0F7A4F')}
         ${kpi('Salió', tGas, ant.gas, nomAnt, `${gas.length} gastos`, tendencia.map((t) => t.gas), '#8B1A1A', true)}
-        <div class="ex-kpi ex-ancho ${tPP ? 'pend' : ''}"><span class="ex-eti"><i class="ex-ico">${ico('receipt', 15)}</i>Por pagar a proveedores</span><strong title="${fmt(tPP)}">${fmtK(tPP)}</strong>
+        <div class="ex-kpi ex-ancho ${tPP ? 'pend' : ''}"><span class="ex-eti"><i class="ex-ico">${ico('receipt', 15)}</i>Por pagar a proveedores</span><strong title="${fmt(tPP)}">${fmt(tPP)}</strong>
           <small>${pp.length ? `${pp.length} pedido${pp.length !== 1 ? 's' : ''} pendiente${pp.length !== 1 ? 's' : ''}; cuenta${pp.length !== 1 ? 'n' : ''} al pagarse` : 'Sin pedidos pendientes'}</small>
           ${tPP ? `<a class="ex-liga" href="#/gastos">Ver en Gastos →</a>` : ''}</div>
       </div>
@@ -301,24 +299,24 @@ function pintar() {
       const mE = iE ? Math.round(uE / iE * 100) : 0;
       return `<button type="button" class="ex-empresa" data-ir-emp="${e.id}" style="--c:${COLOR_EMPRESA(e, k)}">
         <span class="ex-empresa-nom"><i></i>${esc(e.nombre)}</span>
-        <strong>${fmt0(uE)}</strong><span class="ex-sub">Utilidad · ${iE ? `margen ${mE}%` : 'sin ingresos este mes'}</span>
-        <dl><div><dt>Ingresos</dt><dd>${fmt0(iE)}</dd></div><div><dt>Egresos</dt><dd>${fmt0(gE)}</dd></div></dl>
+        <strong>${fmt(uE)}</strong><span class="ex-sub">Utilidad · ${iE ? `margen ${mE}%` : 'sin ingresos este mes'}</span>
+        <dl><div><dt>Ingresos</dt><dd>${fmt(iE)}</dd></div><div><dt>Egresos</dt><dd>${fmt(gE)}</dd></div></dl>
         <span class="ex-margen"><span style="width:${Math.max(0, Math.min(100, mE))}%"></span></span>
         <span class="ex-ver">Ver solo ${esc(e.nombre_corto)} →</span></button>`;
     }).join('')}</section>` : ''}
 
     <div class="grid-2">
-      <section class="panel"><div class="panel-head"><div><h3>De dónde vino el ingreso</h3><span class="ex-sub">${fmtK(tIng)} en ${esc(nomMes)}</span></div></div>
+      <section class="panel"><div class="panel-head"><div><h3>De dónde vino el ingreso</h3><span class="ex-sub">${fmt(tIng)} en ${esc(nomMes)}</span></div></div>
         ${porFuente.length ? `<div class="ex-mosaico">${porFuente.map(([k, v]) => { const pct = Math.round(v / (tIng || 1) * 100);
             return `<button type="button" class="ex-tile ${st.fuente === k ? 'activa' : ''}" data-fuente="${k}" title="${FUENTES[k].t}: ${fmt(v)}${notaFuente(k, v) ? ' · ' + notaFuente(k, v) : ''}" style="--c:${FUENTES[k].c}">
               <span class="ex-tile-cab"><i class="ex-ico">${ico(FUENTES[k].i, 15)}</i>${FUENTES[k].t}</span>
-              <strong>${fmtK(v)}</strong>
+              <strong>${fmt(v)}</strong>
               <span class="ex-tile-pista"><span style="width:${Math.max(3, pct)}%"></span></span>
               <small>${pct}% del ingreso</small></button>`; }).join('')}</div>`
           : '<div class="vacio">Sin ingresos registrados en el periodo.</div>'}
       </section>
-      <section class="panel"><div class="panel-head"><div><h3>En qué centro se gastó</h3><span class="ex-sub">${fmtK(tGas)} en ${esc(nomMes)}</span></div></div>
-        ${centros.length ? `<ul class="ex-lista ex-barras">${centros.map(([n, v]) => `<li><span>${esc(n)}</span><em></em><b title="${fmt(v)}">${fmtK(v)}</b>
+      <section class="panel"><div class="panel-head"><div><h3>En qué centro se gastó</h3><span class="ex-sub">${fmt(tGas)} en ${esc(nomMes)}</span></div></div>
+        ${centros.length ? `<ul class="ex-lista ex-barras">${centros.map(([n, v]) => `<li><span>${esc(n)}</span><em></em><b title="${fmt(v)}">${fmt(v)}</b>
           <span class="ex-pista"><span style="width:${Math.max(2, v / maxC * 100)}%"></span></span></li>`).join('')}</ul>`
           : '<div class="vacio">Sin egresos registrados en el periodo.</div>'}
       </section>
@@ -365,10 +363,6 @@ function pintar() {
 }
 
 const X = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
-const compacto = (v) => {
-  const a = Math.abs(v), s2 = v < 0 ? '−' : '';
-  return a >= 1e6 ? `${s2}$${(a / 1e6).toFixed(1)}M` : a >= 1e3 ? `${s2}$${Math.round(a / 1e3)}k` : `${s2}$${Math.round(a)}`;
-};
 // Variación contra el mes anterior; en egresos, subir es malo
 function delta(v, prev, nomAnt, inverso) {
   if (!prev) return `<span class="ex-delta">Sin comparación con ${esc(nomAnt)}</span>`;
@@ -379,7 +373,7 @@ function delta(v, prev, nomAnt, inverso) {
 }
 function kpi(t, v, prev, nomAnt, sub, serie, color, inverso) {
   const icono = inverso ? 'arrow-up-right' : 'arrow-down-left';
-  return `<div class="ex-kpi ${inverso ? 'sale' : 'entra'}"><span class="ex-eti"><i class="ex-ico">${ico(icono, 15)}</i>${t}</span><strong title="${fmt(v)}">${fmtK(v)}</strong>${delta(v, prev, nomAnt, inverso)}<small>${sub}</small>${chispa(serie, color)}</div>`;
+  return `<div class="ex-kpi ${inverso ? 'sale' : 'entra'}"><span class="ex-eti"><i class="ex-ico">${ico(icono, 15)}</i>${t}</span><strong title="${fmt(v)}">${fmt(v)}</strong>${delta(v, prev, nomAnt, inverso)}<small>${sub}</small>${chispa(serie, color)}</div>`;
 }
 // Línea pequeña de seis puntos
 function chispa(serie, color) {
@@ -399,7 +393,7 @@ function flujo(T, clave) {
     for (let i = 1; i < P.length; i++) { const [x0, y0] = P[i - 1], [x1, y1] = P[i], c = (x1 - x0) / 2; d += ` C${x0 + c} ${y0} ${x1 - c} ${y1} ${x1} ${y1}`; } return { d, P }; };
   const ci = curva('ing'), cg = curva('gas');
   const base = H - 26, maxU = Math.max(1, ...T.map((t) => Math.abs(t.util)));
-  const rejilla = [0.25, 0.5, 0.75, 1].map((k) => `<line x1="${pad}" x2="${W - pad}" y1="${Y(max / 1.12 * k)}" y2="${Y(max / 1.12 * k)}" class="ex-reja"/><text x="${W - pad + 6}" y="${Y(max / 1.12 * k) + 3}" class="ex-eje">${compacto(max / 1.12 * k)}</text>`).join('');
+  const rejilla = [0.25, 0.5, 0.75, 1].map((k) => `<line x1="${pad}" x2="${W - pad}" y1="${Y(max / 1.12 * k)}" y2="${Y(max / 1.12 * k)}" class="ex-reja"/>`).join('');
   return `<div class="ex-flujo-g"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Ingresos y egresos de los últimos seis meses">
     <defs><linearGradient id="ex-ar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#101216" stop-opacity=".09"/><stop offset="1" stop-color="#101216" stop-opacity="0"/></linearGradient></defs>
     ${rejilla}
@@ -412,7 +406,7 @@ function flujo(T, clave) {
     ${cg.P.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="4" class="ex-p-gas"><title>Egresos ${MESES[T[i].m]}: ${fmt(T[i].gas)}</title></circle>`).join('')}
     <line x1="${pad}" x2="${W - pad}" y1="${base}" y2="${base}" class="ex-base"/>
   </svg>
-  <div class="ex-meses">${T.map((t, i) => `<div class="${t.clave === clave ? 'actual' : ''}" style="left:${X(i) / W * 100}%"><b>${CORTO[t.m]}</b><span>${compacto(t.ing)} · ${compacto(t.gas)}</span><em class="${t.util >= 0 ? 'pos' : 'neg'}">${compacto(t.util)}</em></div>`).join('')}</div></div>`;
+  <div class="ex-meses">${T.map((t, i) => `<div class="${t.clave === clave ? 'actual' : ''}" style="left:${X(i) / W * 100}%"><b>${CORTO[t.m]}</b><span>${fmt(t.ing)}</span><span class="gas">${fmt(t.gas)}</span><em class="${t.util >= 0 ? 'pos' : 'neg'}">${fmt(t.util)}</em></div>`).join('')}</div></div>`;
 }
 
 function estilos() {
@@ -440,18 +434,19 @@ function estilos() {
   .ex-kpi.entra strong { color:#0F7A4F; } .ex-kpi.entra .ex-ico { background:#E3F3EB; color:#0F7A4F; }
   .ex-kpi.sale strong { color:#9E2A2A; } .ex-kpi.sale .ex-ico { background:#F8E9E9; color:#9E2A2A; }
   .ex-kpi.pend strong { color:#8A6110; } .ex-kpi.pend .ex-ico { background:#FBF1DC; color:#8A6110; }
-  .ex-barras6 { margin-top:auto; display:flex; align-items:flex-end; gap:7px; height:96px; padding:16px 0 16px; }
-  .ex-barras6 i { position:absolute; left:-4px; right:-4px; top:-15px; text-align:center; font-style:normal; font-size:10px; font-weight:600; color:rgba(255,255,255,.62); font-variant-numeric:tabular-nums; white-space:nowrap; }
-  .ex-barras6 span.hoy i { color:#fff; } .ex-barras6 span.neg i { color:#FCA5A5; }
-  .ex-barras6 span { position:relative; flex:1; background:rgba(255,255,255,.16); border-radius:5px; }
-  .ex-barras6 span.hoy { background:#B83232; } .ex-barras6 span.neg { background:rgba(252,165,165,.35); }
-  .ex-barras6 em { position:absolute; left:0; right:0; bottom:-16px; text-align:center; font-style:normal; font-size:10px; letter-spacing:.06em; color:rgba(255,255,255,.45); }
-  .ex-mosaico { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; }
+  .ex-util6 { list-style:none; margin:auto 0 0; padding:12px 0 0; display:grid; gap:7px; }
+  .ex-util6 li { display:grid; grid-template-columns:30px minmax(0,1fr) auto; align-items:center; gap:10px; font-size:12px; color:rgba(255,255,255,.72); }
+  .ex-util6 em { font-style:normal; font-size:10.5px; letter-spacing:.06em; color:rgba(255,255,255,.55); text-transform:uppercase; }
+  .ex-util6 span { height:8px; } .ex-util6 i { display:block; height:100%; border-radius:4px; background:rgba(255,255,255,.22); }
+  .ex-util6 b { font-weight:600; font-variant-numeric:tabular-nums; min-width:92px; text-align:right; }
+  .ex-util6 li.neg i { background:rgba(252,165,165,.4); } .ex-util6 li.neg b { color:#FCA5A5; }
+  .ex-util6 li.hoy i { background:#B83232; } .ex-util6 li.hoy b, .ex-util6 li.hoy em { color:#fff; }
+  .ex-mosaico { display:grid; grid-template-columns:repeat(auto-fill,minmax(165px,1fr)); gap:10px; }
   .ex-tile { text-align:left; display:flex; flex-direction:column; gap:6px; padding:12px 14px; border:1px solid var(--border); border-radius:12px; background:#fff; cursor:pointer; font:inherit; color:var(--text); }
   .ex-tile:hover { border-color:var(--border-2); } .ex-tile.activa { border-color:var(--c); box-shadow:0 0 0 1px var(--c) inset; }
   .ex-tile-cab { display:flex; align-items:center; font-size:12.5px; color:var(--text-2); }
   .ex-tile .ex-ico { color:var(--c); background:color-mix(in srgb, var(--c) 12%, #fff); }
-  .ex-tile strong { font-size:21px; font-weight:600; letter-spacing:-.02em; font-feature-settings:"tnum"; }
+  .ex-tile strong { font-size:18px; font-weight:600; letter-spacing:-.02em; font-feature-settings:"tnum"; }
   .ex-tile-pista { height:5px; border-radius:3px; background:#EFEDE7; overflow:hidden; } .ex-tile-pista span { display:block; height:100%; background:var(--c); border-radius:3px; }
   .ex-tile small { font-size:11.5px; color:var(--text-3); }
   .ex-movs { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:minmax(0,1fr); }
@@ -486,13 +481,14 @@ function estilos() {
   .ex-chispa { width:100%; display:block; }
   .ex-leyenda { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:12px; color:var(--text-2); } .ex-leyenda i { display:inline-block; width:14px; height:3px; border-radius:2px; margin-right:7px; vertical-align:middle; }
   .ex-leyenda i.ex-util-ley { width:8px; height:10px; background:#C9CDD3; border-radius:2px; }
-  .ex-flujo-g { position:relative; padding-bottom:46px; }
+  .ex-flujo-g { position:relative; padding-bottom:64px; }
   .ex-flujo-g svg { width:100%; height:auto; display:block; overflow:visible; }
-  .ex-reja { stroke:#EFEDE7; } .ex-base { stroke:#D9D5CB; } .ex-eje { font:500 10px var(--f-texto); fill:var(--text-3); }
+  .ex-reja { stroke:#EFEDE7; } .ex-base { stroke:#D9D5CB; }
   .ex-actual { fill:#F7F6F2; stroke:#E6E3DB; }
   .ex-u-pos { fill:#C9CDD3; } .ex-u-neg { fill:#E8B4B4; }
   .ex-p-ing { fill:#fff; stroke:#101216; stroke-width:2; } .ex-p-gas { fill:#fff; stroke:#8B1A1A; stroke-width:2; }
-  .ex-meses { position:absolute; left:0; right:0; bottom:0; height:44px; }
+  .ex-meses { position:absolute; left:0; right:0; bottom:0; height:62px; }
+  .ex-meses span { color:#101216; } .ex-meses span.gas { color:#8B1A1A; }
   .ex-meses div { position:absolute; transform:translateX(-50%); display:grid; justify-items:center; gap:1px; font-size:11px; color:var(--text-3); white-space:nowrap; }
   .ex-meses b { font-size:11px; letter-spacing:.1em; color:var(--text-2); font-weight:600; } .ex-meses div.actual b { color:var(--text); }
   .ex-meses em { font-style:normal; font-weight:600; font-size:11.5px; } .ex-meses em.pos { color:var(--ok); } .ex-meses em.neg { color:var(--neg); }
@@ -523,7 +519,7 @@ function estilos() {
   @media (max-width:760px) {
     .ex-meta { display:none; } .ex-controles .segmento { width:100%; } .ex-controles .segmento button { flex:1; } .ex-controles .filtros { width:100%; }
     .ex-mini { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; } .ex-kpi { padding:12px 14px 10px; } .ex-kpi strong { font-size:18px; }
-    .ex-meses span { display:none; } .ex-flujo-g { padding-bottom:34px; }
+    .ex-meses span, .ex-meses em { display:none; } .ex-flujo-g { padding-bottom:22px; } .ex-meses { height:20px; }
     .ex-util { padding:20px; }
   }`;
   document.head.appendChild(e);

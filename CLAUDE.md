@@ -391,7 +391,7 @@ que hagas todo tú (GitHub, Supabase) y le digas el resultado. Lee también `REA
   que se desliza de lado ("Todo el grupo" al inicio de la primera).
 - **Resumen:** (18/12/2026: Andrés pidió QUITAR la franja "Necesita tu atención"; `cargarPendientes` ya no se llama) franja "Necesita tu atención" arriba (`cargarPendientes`, solo lo que sí hay, cada uno con liga): facturas vencidas por pagar,
   rentas atrasadas (misma regla de `adeudos-renta.js`), unidades de Elysium sin pagar el mantenimiento del mes pasado, prospectos sin
-  contestar. Se quitó "Promedio 6 meses"; "Por pagar" va a lo ancho. Cifras grandes sin centavos (`fmt0`); tablas y recibos con centavos.
+  contestar. Se quitó "Promedio 6 meses"; "Por pagar" va a lo ancho. (Las cifras sin centavos se quitaron el 23/12/2026: todo exacto.)
 - **Ajustes 18/12/2026:** tarjetas de cobranza de Elysium una por renglón en celular (de dos en dos ensanchaban la página y el iPhone la mostraba
   alejada con franja vacía); `.ex-movs` con `minmax(0,1fr)`; `html, body { overflow-x: clip }` como red de seguridad. Barras de utilidad con su
   monto arriba (negativos en rojo claro). En celular el botón dice "＋ Ingreso". El −37% igual en utilidad/entró/salió (18/12) era real, no bug.
@@ -401,10 +401,13 @@ que hagas todo tú (GitHub, Supabase) y le digas el resultado. Lee también `REA
 - **Más visual, menos texto (15/12/2026, Andrés: "modernizarlo, más visual que palabras"):** íconos Tabler (MIT) guardados en
   `js/iconos.js` (`ico(nombre)`; solo los que se usan; para agregar uno, copiar su `<path>` de @tabler/icons). `js/visual.js` (`iniciarVisual`
   en app.js sobre `#view`): toda tarjeta de cifra (`.kpi`, `.rt-c`, `.ry-cifra`, `.vc-cifra`, `.pz-m`, `.pz-neto`) recibe sola un ícono según su
-  etiqueta, color según el dinero (verde entra, rojo sale, ámbar pendiente, rojo fuerte vencido; lo esperado/total sin color) y la cifra corta
-  (`fmtK`: $1.17 M, $459 mil; la exacta en `title`). `data-v="no"` en una tarjeta la deja como está. Categorías de gasto con ícono (`catIco`).
+  etiqueta, color según el dinero (verde entra, rojo sale, ámbar pendiente, rojo fuerte vencido; lo esperado/total sin color). `data-v="no"` en una tarjeta la deja como está. Categorías de gasto con ícono (`catIco`).
   Resumen: utilidad con barras de 6 meses, Entró/Salió/Por pagar con ícono y color, "De dónde vino el ingreso" en mosaicos con barra,
   movimientos como lista tipo app (círculo con ícono, nombre, fecha · centro, +monto verde). Tarjetas de cobranza (cobro-mes.js) con anillo de avance.
+
+- **Cifras SIEMPRE exactas (23/12/2026, Andrés: "que siempre sean números exactos en todo"):** todo monto se muestra completo y con centavos
+  (`fmt`), en tarjetas, botones, gráficas y reportes. Se eliminaron `fmtK`, `fmt0`, `fmtCorto`, `corto` y `compacto`; no volver a usar "mil", "M" ni "k".
+  Si no cabe, se ajusta el diseño, no la cifra. Los porcentajes sí van redondeados. Utilidad de 6 meses = renglones con barra (`.ex-util6`).
 
 ## Pendiente / ideas acordadas
 - **Conciliación bancaria** (Andrés la quiere): subir estados de cuenta de 3 cuentas; comparar cada movimiento con

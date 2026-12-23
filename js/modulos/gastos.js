@@ -115,7 +115,7 @@ function refrescarSelectorCentro() {
   if (!s) return;
   const suma = (fn) => datos.filter(fn).reduce((t, g) => t + Number(g.monto || 0), 0);
   const chip = (k, txt, monto, extra = '') => `<button class="cx-chip ${f.centro === k ? 'activo' : ''} ${monto ? '' : 'cero'} ${extra}" data-cx="${k}">
-    <span>${esc(txt)}</span><b>${monto ? fmtCorto(monto) : '—'}</b></button>`;
+    <span>${esc(txt)}</span><b>${monto ? fmt(monto) : '—'}</b></button>`;
   const varias = estado.empresas.length > 1;
   const bloques = estado.empresas.map((e) => {
     const cs = estado.centros.filter((c) => c.empresa_id === e.id && (c.en_gastos !== false || c.id === f.centro))
@@ -136,7 +136,6 @@ function refrescarSelectorCentro() {
   const todos = chip('todos', varias ? 'Todo el grupo' : 'Todos los centros', suma(() => true), 'cx-todos');
   s.innerHTML = (bloques + otras).replace('<div class="cx-grupo">', '<div class="cx-grupo">' + todos) || todos;
 }
-const fmtCorto = (n) => n >= 1e6 ? `$${(n / 1e6).toFixed(1)} M` : n >= 1e3 ? `$${Math.round(n / 1e3)} mil` : fmt(n);
 
 async function cargar() {
   const desde = new Date(f.anio, f.mes, 1);

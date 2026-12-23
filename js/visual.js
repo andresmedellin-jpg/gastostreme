@@ -1,18 +1,10 @@
 // Aspecto visual común (15/12/2026, Andrés: "menos palabras, más visual").
 // Toda tarjeta de cifra (.kpi, y las tiras de Rentas, Nómina y Patrimonio) de cualquier sección recibe, sola, un ícono según su tema, un color según si el dinero
-// entra, sale o está pendiente, y la cifra corta ($1.17 M, $459 mil). La cifra exacta queda al pasar el mouse (title).
+// entra, sale o está pendiente. Las cifras SIEMPRE van exactas, con centavos (23/12/2026, Andrés: "que siempre sean números exactos en todo").
 // Para que una tarjeta no cambie: data-v="no".
 import { ico } from './iconos.js';
 
 const sinAcentos = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-
-// Cifra corta para tarjetas: $1.17 M · $459 mil · $4,315
-export function fmtK(n) {
-  const v = Number(n) || 0, a = Math.abs(v), s = v < 0 ? '-' : '';
-  if (a >= 1e6) return `${s}$${(a / 1e6).toFixed(a >= 1e7 ? 1 : 2).replace(/\.?0+$/, '')} M`;
-  if (a >= 1e4) return `${s}$${Math.round(a / 1e3).toLocaleString('es-MX')} mil`;
-  return `${s}$${Math.round(a).toLocaleString('es-MX')}`;
-}
 
 // Tema → ícono (gana la primera que coincide)
 const ICONOS = [
@@ -63,8 +55,6 @@ function mejorar(k) {
   const txt = cifra.textContent;
   if (MONEDA.test(txt)) {
     const n = Number(txt.replace(/[^\d.-]/g, ''));
-    cifra.title = txt.trim();
-    cifra.textContent = fmtK(n);
     const tono = TONOS.find(([re]) => re.test(texto))?.[1];  // '' = sin color
     if (tono && n !== 0) k.dataset.tono = tono;
   }

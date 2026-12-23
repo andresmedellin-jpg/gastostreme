@@ -1149,3 +1149,16 @@ html, body { overflow-x: clip; }
 .ck-btn.ent { background: #101216; color: #fff; } .ck-btn.sal { background: #fff; color: #101216; } .ck-btn:disabled { opacity: .6; }
 .ck-conf { flex-basis: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .ck-conf p { grid-column: 1 / -1; margin: 0; font-size: 15px; }
 .ck-pie { color: var(--text-3); font-size: 13px; text-align: center; margin: 8px 0 24px; }
+
+/* Cifras siempre exactas (23/12/2026): espacio para el monto completo */
+.ry-cifra strong, .vc-cifra strong, .pz-m strong, .pz-neto strong { white-space: nowrap; }
+@media (min-width: 1101px) { .ry-resumen { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(110px, .7fr) auto; } }
+@media (max-width: 1300px) { .ry-cifra strong { font-size: 20px; } }
+@media (min-width: 1101px) {
+  .pz-hero.pz-hero5 { grid-template-columns: auto auto auto auto auto; justify-content: space-between; }
+  .pz-hero.pz-hero5 .pz-neto strong { font-size: 30px; } .pz-hero.pz-hero5 .pz-m strong { font-size: 19px; }
+}
+@media (max-width: 760px) {
+  .pz-hero.pz-hero5 .pz-m strong { font-size: 18px; } .pz-hero.pz-hero5 .pz-neto strong { font-size: 27px; }
+  .kpi-linea { flex-wrap: wrap; font-size: 12px; } .kpi-linea b { font-size: 12.5px; }
+}
